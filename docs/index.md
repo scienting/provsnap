@@ -26,15 +26,6 @@ provsnap licenses fixture.lock
 provsnap export fixture.lock ./fixture-export --paper-kit --include-files
 ```
 
-## Status
-
-Provsnap is ready for its 0.1 release.
-The approved lockfile specification ([lock-v1](spec/lock-v1.md), with 920 known-answer vectors and a permanent golden lockfile), the pure core, the polite network layer, the content-addressed store, and the Parquet table store are implemented.
-Portable bundles, upstream-rebuilding sync, snapshot diffing, deterministic derivations, license inspection, publication-kit export, and `mlcroissant`-validated Croissant 1.1 export are also complete.
-Built-in source adapters cover the RCSB Protein Data Bank (`rcsb`), PubChem (`pubchem`, API and bulk paths), EMBL-EBI ChEMBL (`chembl`), Hugging Face Hub (`huggingface`), and an offline `fixture` adapter.
-The command-line interface (`lock`, `verify`, `licenses`, `bundle`, `sync`, `diff`, `derive`, `export`, `gc`, and `store rebuild`) and the Python API (`provsnap.lock`, `provsnap.verify`, `provsnap.licenses`, `provsnap.read_table`, `provsnap.bundle`, `provsnap.sync`, `provsnap.diff`, `provsnap.derive`, `provsnap.export`, and `provsnap.aio`) run end to end.
-The adapter protocol (`provsnap.sources`) and contract suite (`provsnap.testing`) remain provisional until 0.2.
-
 ## Platforms
 
 Provsnap requires Python 3.12 or later.
