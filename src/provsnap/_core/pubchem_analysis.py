@@ -25,6 +25,7 @@ This module lives in the pure core: it uses only ASCII regexes and explicit
 ASCII case-folding tables so results are identical across Python releases.
 """
 
+import decimal
 import json
 import math
 import re
@@ -314,6 +315,13 @@ def _clean_relation(raw: str | None) -> str | None:
     return None
 
 
+def _scale_to_um(value: float | None, factor: float | None) -> float | None:
+    if value is None or factor is None:
+        return None
+    scaled = float(decimal.Decimal(str(value)) * decimal.Decimal(str(factor)))
+    return scaled if math.isfinite(scaled) else None
+
+
 def _extract_active_col_value(
     values: Mapping[str, object],
     metadata: Mapping[str, object],
@@ -333,12 +341,12 @@ def _extract_active_col_value(
                 val_um = (
                     active_val
                     if active_val is not None
-                    else (None if d_factor is None else direct_raw * d_factor)
+                    else _scale_to_um(direct_raw, d_factor)
                 )
                 return std_type, direct_raw, d_unit, val_um
         return std_type, active_val, active_unit or "uM", active_val
     inferred_type = std_type or active_col
-    val_um = None if (active_val is None or factor is None) else active_val * factor
+    val_um = _scale_to_um(active_val, factor)
     return inferred_type, active_val, active_unit, val_um
 
 
@@ -356,7 +364,7 @@ def _extract_direct_affinity_value(
             continue
         col_unit_raw = _as_str(_meta_dict(metadata, col).get("unit"))
         col_unit, factor = normalize_molar_unit(col_unit_raw)
-        val_um = None if factor is None else direct_val * factor
+        val_um = _scale_to_um(direct_val, factor)
         return std_type or canonical_ep, direct_val, col_unit, val_um
     return std_type, None, None, None
 
@@ -373,7 +381,7 @@ def _extract_value_and_unit(
         unit, factor = normalize_molar_unit(_as_str(values.get("Standard Units")))
         val_um = pubchem_std_um
         if val_um is None and factor is not None:
-            val_um = std_val * factor
+            val_um = _scale_to_um(std_val, factor)
         return std_type, std_val, unit, val_um
 
     active_col = _find_meta_flag_column(metadata, "is_active_concentration")

@@ -525,26 +525,35 @@ def _clean_text(text: str) -> str:
     return _WS_COLLAPSE_RE.sub(" ", norm).strip(_ASCII_WS)
 
 
+def _clean_number_str(text: str, *, eu_comma: bool) -> str:
+    cleaned = text.strip(_ASCII_WS)
+    if "," in cleaned:
+        return (
+            cleaned.replace(",", ".")
+            if eu_comma and "." not in cleaned
+            else cleaned.replace(",", "")
+        )
+    return cleaned
+
+
 def _parse_ascii_float(text: str, *, eu_comma: bool = False) -> float | None:
     cleaned = text.strip(_ASCII_WS)
     if not cleaned or not cleaned.isascii():
         return None
     sci = _SCI_MUL_RE.fullmatch(cleaned)
     if sci is not None:
-        mantissa = _parse_ascii_float(sci.group(1))
+        mantissa_str = _clean_number_str(sci.group(1), eu_comma=eu_comma)
         exp = int(sci.group(2))
-        if mantissa is None or abs(exp) > _MAX_SCI_EXP:
+        if not mantissa_str or abs(exp) > _MAX_SCI_EXP:
             return None
-        val = mantissa * (10.0**exp)
+        try:
+            val = float(f"{mantissa_str}e{exp}")
+        except ValueError:
+            return None
         return val if math.isfinite(val) else None
-    if "," in cleaned:
-        cleaned = (
-            cleaned.replace(",", ".")
-            if eu_comma and "." not in cleaned
-            else cleaned.replace(",", "")
-        )
+    num_str = _clean_number_str(cleaned, eu_comma=eu_comma)
     try:
-        val = float(cleaned)
+        val = float(num_str)
     except ValueError:
         return None
     return val if math.isfinite(val) else None

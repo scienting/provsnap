@@ -620,6 +620,13 @@ def test_oel_safety_and_sbdd_identifier_headings() -> None:
         == "unparsed"
     )
 
+    # Exact scientific-notation float precision (no double-rounding artifacts)
+    vp_exact = parse_annotation_value("Vapor Pressure", "6.29X10-5 mm Hg at 25 °C")
+    assert vp_exact.value == 6.29e-5
+    assert repr(vp_exact.value) == "6.29e-05"
+    assert vp_exact.unit == "mmHg"
+    assert vp_exact.temperature_c == 25.0
+
     # Overflow scientific exponent -> `unparsed` safely
     assert parse_annotation_value("Vapor Pressure", "1.0X10^999 mmHg").parser_rule == (
         "unparsed"
