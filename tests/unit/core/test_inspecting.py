@@ -543,13 +543,13 @@ def test_render_html_report_escapes_xss_and_handles_empty_sections() -> None:
                 size_bytes=None,
             ),
             ArtifactSummary(
-                url="https://pubchem.example/kib",
+                url="https://pubchem.example/kib?key=REDACTED",
                 raw_sha256="sha256:2222222222222222",
                 status=200,
                 size_bytes=4096,
             ),
             ArtifactSummary(
-                url="https://pubchem.example/mib",
+                url="file:///local/mib",
                 raw_sha256="sha256:3333333333333333",
                 status=200,
                 size_bytes=2 * 1024 * 1024,
@@ -563,3 +563,7 @@ def test_render_html_report_escapes_xss_and_handles_empty_sections() -> None:
     assert "4.0 KiB" in html_bio
     assert "2.00 MiB" in html_bio
     assert 'opacity="0.58"' in html_bio
+    assert 'class="url-link" href="https://pubchem.example/small"' in html_bio
+    assert "redacted query" in html_bio
+    assert 'data-copy="sha256:1111111111111111"' in html_bio
+    assert 'id="toggle-full-sha"' in html_bio

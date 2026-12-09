@@ -197,6 +197,29 @@ a.code-link {
   border: 1px solid #bfdbfe; text-decoration: none; white-space: nowrap;
 }
 a.code-link:hover { background: #dbeafe; text-decoration: underline; }
+a.url-link {
+  color: var(--accent); text-decoration: none; overflow-wrap: anywhere;
+  word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+a.url-link:hover { text-decoration: underline; }
+.sha-cell {
+  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+}
+.sha-full { display: none; word-break: break-all; }
+.show-full-sha .sha-short { display: none; }
+.show-full-sha .sha-full { display: inline; }
+.btn-xs {
+  border: 1px solid var(--border); background: var(--card); color: var(--ink);
+  padding: 2px 7px; border-radius: 5px; cursor: pointer; font-size: 0.74rem;
+  font-weight: 600; white-space: nowrap;
+}
+.btn-xs:hover { background: var(--code-bg); }
+.header-copy {
+  background: rgba(255, 255, 255, 0.12); color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.header-copy:hover { background: rgba(255, 255, 255, 0.22); }
 .pill-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pill {
   display: inline-block; padding: 2px 8px; border-radius: 6px;
@@ -309,15 +332,52 @@ _SCRIPT_JS: Final = """\
     btn.addEventListener("click", () => activateTab(btn.dataset.tab));
   });
 
+  function copyText(text, btn) {
+    const done = () => {
+      if (!btn) return;
+      const orig = btn.dataset.origLabel || btn.textContent;
+      btn.dataset.origLabel = orig;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = orig; }, 1400);
+    };
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_e) {}
+      document.body.removeChild(ta);
+      done();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      copyText(btn.dataset.copy || "", btn);
+    });
+  });
+
   const copyBtn = document.getElementById("copy-mermaid");
   if (copyBtn) {
     copyBtn.addEventListener("click", () => {
       const pre = document.getElementById("mermaid-code");
-      if (pre && navigator.clipboard) {
-        navigator.clipboard.writeText(pre.textContent || "");
-        copyBtn.textContent = "Copied!";
-        setTimeout(() => { copyBtn.textContent = "Copy Mermaid"; }, 1400);
-      }
+      if (pre) copyText(pre.textContent || "", copyBtn);
+    });
+  }
+
+  const shaToggle = document.getElementById("toggle-full-sha");
+  const artCard = document.getElementById("artifacts-card");
+  if (shaToggle && artCard) {
+    shaToggle.addEventListener("change", () => {
+      artCard.classList.toggle("show-full-sha", shaToggle.checked);
     });
   }
 
@@ -607,9 +667,16 @@ _SCRIPT_JS: Final = """\
       parts.push("<h4>Raw Input</h4>" + kvRows(t.raw_fields));
     }
     if (t.raw_url) {
+      const isHttp = t.raw_url.startsWith("https://")
+        || t.raw_url.startsWith("http://");
+      const urlNode = isHttp
+        ? '<a class="url-link" href="' + esc(t.raw_url)
+          + '" target="_blank" rel="noopener noreferrer">'
+          + esc(t.raw_url) + " &#8599;</a>"
+        : '<code class="wrap-url">' + esc(t.raw_url) + "</code>";
       parts.push(
         '<div class="muted" style="margin-top:6px">Upstream URL: '
-        + '<code class="wrap-url">' + esc(t.raw_url) + "</code></div>"
+        + urlNode + "</div>"
       );
     }
     parts.push(
@@ -1322,6 +1389,20 @@ def _render_profiles_html(report: InspectReport) -> str:
     return "".join(parts)
 
 
+def _artifact_url_html(url: str) -> str:
+    is_http = url.startswith(("https://", "http://"))
+    redacted_note = (
+        ' <span class="badge warn">redacted query</span>' if "=REDACTED" in url else ""
+    )
+    if is_http:
+        return (
+            f'<a class="url-link" href="{_esc(url)}"'
+            f' target="_blank" rel="noopener noreferrer">'
+            f"{_esc(url)} &#8599;</a>{redacted_note}"
+        )
+    return f"<code>{_esc(url)}</code>{redacted_note}"
+
+
 def _render_artifacts_html(report: InspectReport) -> str:
     if not report.artifacts:
         return (
@@ -1329,9 +1410,15 @@ def _render_artifacts_html(report: InspectReport) -> str:
         )
     rows = "".join(
         "<tr>"
-        f'<td class="wrap-url"><code>{_esc(a.url)}</code></td>'
-        f'<td style="white-space:nowrap">'
-        f'<code title="{_esc(a.raw_sha256)}">{_esc(a.raw_sha256[:20])}...</code></td>'
+        f'<td class="wrap-url">{_artifact_url_html(a.url)}</td>'
+        "<td>"
+        '<div class="sha-cell">'
+        f'<code class="sha-short" title="{_esc(a.raw_sha256)}">'
+        f"{_esc(a.raw_sha256[:20])}...</code>"
+        f'<code class="sha-full">{_esc(a.raw_sha256)}</code>'
+        f'<button class="btn-xs" type="button" data-copy="{_esc(a.raw_sha256)}">'
+        "Copy</button>"
+        "</div></td>"
         f'<td class="num"><span class="badge ok">'
         f"{a.status if a.status is not None else '-'}</span></td>"
         f'<td class="num">{_format_bytes(a.size_bytes)}</td>'
@@ -1339,10 +1426,14 @@ def _render_artifacts_html(report: InspectReport) -> str:
         for a in report.artifacts
     )
     return (
-        '<div class="card"><h2>Upstream HTTP Artifacts'
+        '<div id="artifacts-card" class="card"><h2>Upstream HTTP Artifacts'
         f' <span class="badge">{len(report.artifacts)}</span></h2>'
-        '<p class="muted">Recorded in the verified retrieval manifest. '
-        "Hover any SHA-256 prefix for the full digest.</p>"
+        '<div class="controls" style="margin-bottom:6px">'
+        '<span class="muted">Recorded in the verified retrieval manifest. '
+        "Click any URL to open upstream or Copy to copy the full SHA-256.</span>"
+        '<label style="margin-left:auto"><input id="toggle-full-sha"'
+        ' type="checkbox"> Show full SHA-256 digests</label>'
+        "</div>"
         '<div class="table-wrap"><table><thead><tr>'
         '<th>URL</th><th>Raw SHA-256</th><th class="num">Status</th>'
         '<th class="num">Size</th>'
@@ -1391,7 +1482,9 @@ def render_html_report(report: InspectReport) -> str:
         '<header><div class="header-inner">\n'
         f"  <h1>Provsnap Pipeline Inspector: {_esc(report.name)}</h1>\n"
         '  <div class="meta">\n'
-        f"    <span>Snapshot: <code>{_esc(report.snapshot_id)}</code></span>\n"
+        f"    <span>Snapshot: <code>{_esc(report.snapshot_id)}</code> "
+        '<button class="btn-xs header-copy" type="button"'
+        f' data-copy="{_esc(report.snapshot_id)}">Copy</button></span>\n'
         f'    <span class="badge {v_cls}">verdict: {_esc(report.verdict)}</span>\n'
         "  </div>\n"
         "</div></header>\n"
