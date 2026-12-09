@@ -1,6 +1,6 @@
 [project]
 site_name = "provsnap"
-site_description = "Hash-pinned lockfiles for biomedical and scientific data"
+site_description = "Rebuild, verify, and cite the exact datasets behind your scientific results"
 site_author = "Scienting"
 copyright = "Copyright 2026 Scienting"
 docs_dir = "docs"
