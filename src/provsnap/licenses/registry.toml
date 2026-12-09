@@ -9,7 +9,7 @@
 # record set with no rule such as a plugin's, falls safely to
 # `LicenseRef-provsnap-unverified`.
 
-version = "2026-12-08"
+version = "2026-12-09"
 share_alike_compatible = []
 
 [licenses."CC0-1.0"]
@@ -58,6 +58,12 @@ attribution = "required"
 redistribution = "allowed"
 commercial_use = "forbidden"
 share_alike = "not_required"
+attribution = "required"
+
+[licenses."CC-BY-NC-SA-3.0-IGO"]
+redistribution = "allowed"
+commercial_use = "forbidden"
+share_alike = "required"
 attribution = "required"
 
 [licenses."ODbL-1.0"]
@@ -826,6 +832,274 @@ license = "CC-BY-NC-ND-3.0"
 statement_url = "https://www.ncbi.nlm.nih.gov/books/about/copyright/"
 checked_on = 2026-11-29
 
+# 2026-12-09 ADMET, SBDD, cheminformatics, and toxicology census additions (ADR 0102).
+
+[rules."pubchem.annotations.open_targets"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "25955" }
+license = "CC0-1.0"
+statement_url = "https://platform-docs.opentargets.org/licence"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.pdbe"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "12011" }
+license = "CC0-1.0"
+statement_url = "https://www.wwpdb.org/about/usage-policies"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.chebi"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "ChEBI" }
+license = "CC-BY-4.0"
+statement_url = "https://www.ebi.ac.uk/chebi/aboutChebiForward.do"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.lipidmaps"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "LipidMAPS" }
+license = "CC-BY-4.0"
+statement_url = "https://www.lipidmaps.org/about/how-to-cite"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.sangster_logp"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "30850" }
+license = "CC-BY-4.0"
+statement_url = "https://doi.org/10.5281/zenodo.19387551"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.drugcentral"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "15308" }
+license = "CC-BY-SA-4.0"
+statement_url = "https://drugcentral.org/privacy"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.iupac_pka"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "26953" }
+license = "CC-BY-NC-4.0"
+statement_url = "https://doi.org/10.5281/zenodo.7236452"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.statpearls"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "28620" }
+license = "CC-BY-NC-ND-4.0"
+statement_url = "https://www.ncbi.nlm.nih.gov/books/NBK430685/"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.jecfa"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "14181" }
+license = "CC-BY-NC-SA-3.0-IGO"
+statement_url = "https://www.who.int/about/policies/publishing/copyright"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.who_eml"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "24595" }
+license = "CC-BY-NC-SA-3.0-IGO"
+statement_url = "https://www.who.int/about/policies/publishing/copyright"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.osha"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "11943" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.dol.gov/general/aboutdol/copyright"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.niosh"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "11941" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cdc.gov/other/agencymaterials.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.niosh_nmam"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "13124" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cdc.gov/other/agencymaterials.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.atsdr"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "11942" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cdc.gov/other/agencymaterials.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.lactmed"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "23224" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.nlm.nih.gov/copyright.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.micad"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "MICAD" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.nlm.nih.gov/copyright.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.nci_investigational_drugs"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "15208" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cancer.gov/policies/copyright-reuse"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.nci_cancer_drugs"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "18820" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cancer.gov/policies/copyright-reuse"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.fda_fcs"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "28616" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.fda.gov/about-fda/about-website/website-policies#linking"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.fda_color_additives"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "28615" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.fda.gov/about-fda/about-website/website-policies#linking"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.fda_gras"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "28617" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.fda.gov/about-fda/about-website/website-policies#linking"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_iris"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "26841" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_aegls"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "24366" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_pesticide_ecotoxicity"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "15219" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_rsl"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "22050" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_safer_choice"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "15616" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_tsca"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "11930" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_sdwa"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "27178" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_pprtvs"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "26842" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_hhb_rx"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "30659" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.epa_hap"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "11926" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.us_49_cfr_172"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "29499" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.ecfr.gov/reader-aids/government-policy-and-ofr-procedures/about-this-site#legal-status"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.usgs_cerc"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "15223" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.usgs_hbsl"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "27177" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.usgs_nmi"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "15677" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.usda_pdp"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "15222" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usda.gov/about-usda/policies-and-links"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.usda_aphis"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "26880" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usda.gov/about-usda/policies-and-links"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotations.ntp_technical_reports"]
+record_set = "pubchem.annotations"
+match = { source_dsn = "27179" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://ntp.niehs.nih.gov/about/webpolicies"
+checked_on = 2026-12-09
+
 # Matching compound-link rules for every verified PubChem annotation source.
 
 [rules."pubchem.annotation_compound_links.wikidata"]
@@ -1450,6 +1724,272 @@ match = { source_dsn = "26048" }
 license = "CC-BY-NC-ND-3.0"
 statement_url = "https://www.ncbi.nlm.nih.gov/books/about/copyright/"
 checked_on = 2026-11-29
+
+[rules."pubchem.annotation_compound_links.open_targets"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "25955" }
+license = "CC0-1.0"
+statement_url = "https://platform-docs.opentargets.org/licence"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.pdbe"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "12011" }
+license = "CC0-1.0"
+statement_url = "https://www.wwpdb.org/about/usage-policies"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.chebi"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "ChEBI" }
+license = "CC-BY-4.0"
+statement_url = "https://www.ebi.ac.uk/chebi/aboutChebiForward.do"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.lipidmaps"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "LipidMAPS" }
+license = "CC-BY-4.0"
+statement_url = "https://www.lipidmaps.org/about/how-to-cite"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.sangster_logp"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "30850" }
+license = "CC-BY-4.0"
+statement_url = "https://doi.org/10.5281/zenodo.19387551"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.drugcentral"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "15308" }
+license = "CC-BY-SA-4.0"
+statement_url = "https://drugcentral.org/privacy"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.iupac_pka"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "26953" }
+license = "CC-BY-NC-4.0"
+statement_url = "https://doi.org/10.5281/zenodo.7236452"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.statpearls"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "28620" }
+license = "CC-BY-NC-ND-4.0"
+statement_url = "https://www.ncbi.nlm.nih.gov/books/NBK430685/"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.jecfa"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "14181" }
+license = "CC-BY-NC-SA-3.0-IGO"
+statement_url = "https://www.who.int/about/policies/publishing/copyright"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.who_eml"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "24595" }
+license = "CC-BY-NC-SA-3.0-IGO"
+statement_url = "https://www.who.int/about/policies/publishing/copyright"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.osha"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "11943" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.dol.gov/general/aboutdol/copyright"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.niosh"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "11941" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cdc.gov/other/agencymaterials.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.niosh_nmam"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "13124" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cdc.gov/other/agencymaterials.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.atsdr"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "11942" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cdc.gov/other/agencymaterials.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.lactmed"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "23224" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.nlm.nih.gov/copyright.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.micad"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "MICAD" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.nlm.nih.gov/copyright.html"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.nci_investigational_drugs"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "15208" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cancer.gov/policies/copyright-reuse"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.nci_cancer_drugs"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "18820" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.cancer.gov/policies/copyright-reuse"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.fda_fcs"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "28616" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.fda.gov/about-fda/about-website/website-policies#linking"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.fda_color_additives"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "28615" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.fda.gov/about-fda/about-website/website-policies#linking"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.fda_gras"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "28617" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.fda.gov/about-fda/about-website/website-policies#linking"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_iris"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "26841" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_aegls"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "24366" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_pesticide_ecotoxicity"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "15219" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_rsl"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "22050" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_safer_choice"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "15616" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_tsca"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "11930" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_sdwa"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "27178" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_pprtvs"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "26842" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_hhb_rx"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "30659" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.epa_hap"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "11926" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.us_49_cfr_172"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "29499" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.ecfr.gov/reader-aids/government-policy-and-ofr-procedures/about-this-site#legal-status"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.usgs_cerc"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "15223" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.usgs_hbsl"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "27177" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.usgs_nmi"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "15677" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.usda_pdp"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "15222" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usda.gov/about-usda/policies-and-links"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.usda_aphis"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "26880" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://www.usda.gov/about-usda/policies-and-links"
+checked_on = 2026-12-09
+
+[rules."pubchem.annotation_compound_links.ntp_technical_reports"]
+record_set = "pubchem.annotation_compound_links"
+match = { source_dsn = "27179" }
+license = "LicenseRef-us-government-public-domain"
+statement_url = "https://ntp.niehs.nih.gov/about/webpolicies"
+checked_on = 2026-12-09
 
 # PubChem BioAssay depositors (ADR 0057): verified curated depositors and US
 # federal agencies; academic screening centers stay unverified until reviewed.
