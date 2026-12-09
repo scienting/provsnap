@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340" role="img" aria-labelledby="arch-title arch-desc">
   <title id="arch-title">Provsnap hexagonal architecture</title>
-  <desc id="arch-desc">Minimalist light hexagonal ports-and-adapters diagram with provsnap._core at the center connected to six adapters for upstream providers, HTTP cache, SPDX license registry, CLI and Python API, table and file exporters, and Paper-Kit bundles.</desc>
+  <desc id="arch-desc">Minimalist light hexagonal ports-and-adapters diagram with the provsnap core at the center connected to six adapters for upstream providers, HTTP cache, SPDX license registry, CLI and Python API, table and file exporters, and Paper-Kit bundles.</desc>
 
   <defs>
     <style>
@@ -28,7 +28,7 @@
   <g transform="translate(450, 170)">
     <polygon points="0,-106 94,-53 94,53 0,106 -94,53 -94,-53" fill="#FFFFFF" stroke="#256B3C" stroke-width="1.75"/>
     <text x="0" y="-36" text-anchor="middle" class="mono" font-size="11" font-weight="700" letter-spacing="1" fill="#256B3C">PURE · ZERO-I/O</text>
-    <text x="0" y="-10" text-anchor="middle" class="mono" font-size="17.5" font-weight="700" fill="#17221B">provsnap._core</text>
+    <text x="0" y="-10" text-anchor="middle" class="mono" font-size="17.5" font-weight="700" fill="#17221B">provsnap core</text>
     <line x1="-54" y1="4" x2="54" y2="4" stroke="#D9E6D0" stroke-width="1.25"/>
     <text x="0" y="26" text-anchor="middle" class="sans" font-size="13" fill="#46564B">JCS · Merkle · SPDX</text>
     <text x="0" y="46" text-anchor="middle" class="sans" font-size="13" fill="#46564B">Lock-v1 · Derivations</text>
@@ -60,13 +60,13 @@
   <g transform="translate(628, 58)">
     <rect width="244" height="64" rx="8" fill="#EAF1E3" stroke="#C9DBBE" stroke-width="1.25"/>
     <text x="16" y="27" class="mono" font-size="14" font-weight="700" fill="#17221B">CLI &amp; Python API</text>
-    <text x="16" y="47" class="sans" font-size="12.5" fill="#46564B">lock · verify · provsnap.load()</text>
+    <text x="16" y="47" class="sans" font-size="12.5" fill="#46564B">lock · verify · read_table()</text>
   </g>
 
   <g transform="translate(628, 138)">
     <rect width="244" height="64" rx="8" fill="#EAF1E3" stroke="#C9DBBE" stroke-width="1.25"/>
-    <text x="16" y="27" class="mono" font-size="14" font-weight="700" fill="#17221B">Tables &amp; 3D Files</text>
-    <text x="16" y="47" class="sans" font-size="12.5" fill="#46564B">Parquet · Polars · .cif.gz</text>
+    <text x="16" y="27" class="mono" font-size="14" font-weight="700" fill="#17221B">Tables &amp; Original Files</text>
+    <text x="16" y="47" class="sans" font-size="12.5" fill="#46564B">Parquet · Polars · as published</text>
   </g>
 
   <g transform="translate(628, 218)">
