@@ -173,10 +173,21 @@ pre {
   display: inline-block; vertical-align: middle; margin-right: 7px;
   overflow: hidden;
 }
-.bar-fg { height: 100%; background: var(--accent); border-radius: 4px; }
+.bar-fg {
+  display: block; height: 100%; background: var(--accent); border-radius: 4px;
+}
 .bar-fg.ok { background: var(--ok); }
 .bar-fg.warn { background: var(--warn); }
 .bar-fg.bad { background: var(--bad); }
+.map-box {
+  background: #ffffff; border: 1px solid #bfdbfe; border-radius: 8px;
+  padding: 10px 12px; margin-bottom: 12px;
+}
+.map-box h4 {
+  margin: 0 0 8px; font-size: 0.8rem; text-transform: uppercase;
+  letter-spacing: 0.04em; color: var(--accent);
+}
+.hl-row { background: var(--ok-soft); font-weight: 600; }
 .pill-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pill {
   display: inline-block; padding: 2px 8px; border-radius: 6px;
@@ -377,51 +388,191 @@ _SCRIPT_JS: Final = """\
     return '<span class="muted">-</span>';
   }
 
-  function kvRows(obj) {
+  function parseJsonObj(val) {
+    if (typeof val !== "string" || !val.trim()) return null;
+    try {
+      const p = JSON.parse(val);
+      return p && typeof p === "object" && !Array.isArray(p) ? p : null;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function splitAssayReadouts(rawFields) {
+    const rv = parseJsonObj(rawFields && rawFields.result_values);
+    if (!rv) return null;
+    const meta = parseJsonObj(rawFields && rawFields.result_metadata) || {};
+    const summary = [];
+    const curve = [];
+    for (const [k, v] of Object.entries(rv)) {
+      const m = meta[k] || {};
+      const unit = m.unit ? " (" + m.unit + ")" : "";
+      if (k.startsWith("Activity at ") || k.startsWith("Response at ")) {
+        curve.push([k, String(v) + unit]);
+      } else {
+        summary.push([k, String(v), m.unit || ""]);
+      }
+    }
+    return { summary, curve, meta };
+  }
+
+  function kvRows(obj, hlKey) {
     const keys = Object.keys(obj || {});
     if (!keys.length) return '<div class="muted">No fields</div>';
     return '<table class="kv-table"><tbody>' + keys.map((k) => {
       const v = obj[k];
       const txt = typeof v === "object" && v !== null ? JSON.stringify(v) : String(v);
-      return "<tr><td>" + esc(k) + "</td><td>" + esc(txt) + "</td></tr>";
+      const cls = hlKey && k === hlKey ? ' class="hl-row"' : "";
+      return "<tr" + cls + "><td>" + esc(k) + "</td><td>" + esc(txt) + "</td></tr>";
     }).join("") + "</tbody></table>";
+  }
+
+  function buildMappingBox(t, texts, assay) {
+    const tx = t.transformed_fields || {};
+    const raw = t.raw_fields || {};
+    const rows = [];
+    if (assay) {
+      const actType = tx.activity_type;
+      if (actType) {
+        const hit = assay.summary.find((x) => x[0] === actType);
+        const rawSrc = hit
+          ? 'result_values["' + actType + '"] = ' + hit[1]
+            + (hit[2] ? " (" + hit[2] + ")" : "")
+          : "pubchem.bioactivities";
+        const val = tx.activity_value != null
+          ? tx.activity_value + (tx.activity_unit ? " " + tx.activity_unit : "")
+          : "none";
+        rows.push(["activity_type / value / unit", rawSrc, actType + " = " + val]);
+      }
+      if (tx.p_activity != null) {
+        const um = tx.activity_value_um != null ? tx.activity_value_um : "?";
+        rows.push([
+          "p_activity",
+          "-log10(" + um + " uM * 1e-6)",
+          String(tx.p_activity),
+        ]);
+      }
+      if (tx.target_accession || tx.target_resolution) {
+        const tgt = (tx.target_accession || "-")
+          + (tx.target_name ? " (" + tx.target_name + ")" : "");
+        rows.push([
+          "target_accession / name",
+          "pubchem.bioactivity_target_links (" + (tx.target_resolution || "") + ")",
+          tgt,
+        ]);
+      }
+      if (t.cid) {
+        const sid = raw.sid ? "SID " + raw.sid + " -> " : "";
+        rows.push([
+          "cid",
+          "pubchem.bioactivity_compound_links (" + sid + "CID " + t.cid + ")",
+          "CID " + t.cid,
+        ]);
+      }
+    } else if (texts.length) {
+      const srcStr = texts[0].length > 90 ? texts[0].slice(0, 87) + "..." : texts[0];
+      const rule = tx.parser_rule || "unparsed";
+      const out = tx.parsed_value != null
+        ? tx.parsed_value + (tx.parsed_unit ? " " + tx.parsed_unit : "")
+          + (tx.temperature_c != null ? " @ " + tx.temperature_c + " C" : "")
+        : (tx.parsed_text || "unparsed");
+      rows.push(["parsed value (" + rule + ")", 'value_text: "' + srcStr + '"', out]);
+      if (tx.smiles) {
+        rows.push(["smiles / xlogp / tpsa", "pubchem.compounds (CID " + t.cid + ")",
+          tx.smiles + " (XLogP " + tx.xlogp + ", TPSA " + tx.tpsa + ")"]);
+      }
+    }
+    if (!rows.length) return "";
+    const trs = rows.map((r) =>
+      "<tr><td><code>" + esc(r[0]) + "</code></td><td>" + esc(r[1])
+      + "</td><td><strong>" + esc(r[2]) + "</strong></td></tr>"
+    ).join("");
+    return (
+      '<div class="map-box"><h4>How Derived Fields Mapped From Raw Data</h4>'
+      + '<div class="table-wrap" style="margin-top:0"><table><thead><tr>'
+      + "<th>Derived Field</th><th>Came From (Raw Source)</th><th>Derived Value</th>"
+      + "</tr></thead><tbody>" + trs + "</tbody></table></div></div>"
+    );
+  }
+
+  function renderRawPanel(t, texts, assay) {
+    const tx = t.transformed_fields || {};
+    const parts = [];
+    if (assay) {
+      const metaFields = {};
+      for (const [k, v] of Object.entries(t.raw_fields || {})) {
+        if (k !== "result_values" && k !== "result_metadata") metaFields[k] = v;
+      }
+      parts.push("<h4>Assay &amp; Sample Metadata</h4>" + kvRows(metaFields));
+      if (assay.summary.length) {
+        const sRows = assay.summary.map((item) => {
+          const isMatch = tx.activity_type && item[0] === tx.activity_type;
+          const cls = isMatch ? ' class="hl-row"' : "";
+          const val = item[1] + (item[2] ? " (" + item[2] + ")" : "");
+          return "<tr" + cls + "><td>" + esc(item[0]) + "</td><td>"
+            + esc(val) + "</td></tr>";
+        }).join("");
+        parts.push(
+          '<h4 style="margin-top:10px">Key Assay Readouts (from result_values)</h4>'
+          + '<table class="kv-table"><tbody>' + sRows + "</tbody></table>"
+        );
+      }
+      if (assay.curve.length) {
+        const cRows = assay.curve.map((c) =>
+          "<tr><td>" + esc(c[0]) + "</td><td>" + esc(c[1]) + "</td></tr>"
+        ).join("");
+        parts.push(
+          '<details style="margin-top:8px"><summary>Dose-response titration points ('
+          + assay.curve.length + ")</summary>"
+          + '<div class="table-wrap" style="max-height:240px;overflow-y:auto">'
+          + '<table class="kv-table"><tbody>' + cRows + "</tbody></table>"
+          + "</div></details>"
+        );
+      }
+    } else if (texts.length) {
+      parts.push(
+        "<h4>Raw Input (Extracted Text)</h4>"
+        + '<ul class="raw-bullets">'
+        + texts.map((s) => "<li>" + esc(s) + "</li>").join("") + "</ul>"
+      );
+      const metaRaw = {};
+      for (const [k, v] of Object.entries(t.raw_fields || {})) {
+        if (k !== "value_text") metaRaw[k] = v;
+      }
+      if (Object.keys(metaRaw).length) parts.push(kvRows(metaRaw));
+    } else {
+      parts.push("<h4>Raw Input</h4>" + kvRows(t.raw_fields));
+    }
+    if (t.raw_url) {
+      parts.push(
+        '<div class="muted" style="margin-top:6px">Upstream URL: '
+        + '<code class="wrap-url">' + esc(t.raw_url) + "</code></div>"
+      );
+    }
+    parts.push(
+      '<details style="margin-top:8px"><summary>Verbatim Raw Record JSON'
+      + "</summary><pre>"
+      + esc(JSON.stringify(t.raw_fields, null, 2)) + "</pre></details>"
+    );
+    if (t.raw_artifact_preview) {
+      parts.push(
+        '<details style="margin-top:8px"><summary>Raw HTTP Payload Preview'
+        + "</summary><pre>" + esc(t.raw_artifact_preview) + "</pre></details>"
+      );
+    }
+    return '<div class="sub-box">' + parts.join("") + "</div>";
   }
 
   function renderDetailInner(t) {
     const texts = extractPubchemTexts(t.raw_fields);
-    const bulletsHtml = texts.length
-      ? '<ul class="raw-bullets">'
-        + texts.map((s) => "<li>" + esc(s) + "</li>").join("") + "</ul>"
-      : kvRows(t.raw_fields);
-    const metaRaw = {};
-    for (const [k, v] of Object.entries(t.raw_fields || {})) {
-      if (k !== "value_text") metaRaw[k] = v;
-    }
-    const urlHtml = t.raw_url
-      ? '<div class="muted" style="margin-top:6px">Upstream URL: '
-        + '<code class="wrap-url">' + esc(t.raw_url) + "</code></div>" : "";
-    const prevHtml = t.raw_artifact_preview
-      ? '<details style="margin-top:8px"><summary>Raw HTTP Payload Preview'
-        + "</summary><pre>" + esc(t.raw_artifact_preview) + "</pre></details>"
-      : "";
-    const rawJsonHtml =
-      '<details style="margin-top:8px"><summary>Verbatim Raw Record JSON'
-      + "</summary><pre>"
-      + esc(JSON.stringify(t.raw_fields, null, 2)) + "</pre></details>";
+    const assay = splitAssayReadouts(t.raw_fields);
+    const mapHtml = buildMappingBox(t, texts, assay);
+    const rawHtml = renderRawPanel(t, texts, assay);
     const txHtml = Object.keys(t.transformed_fields || {}).length
       ? '<div class="sub-box"><h4>Derived / Parsed Output</h4>'
         + kvRows(t.transformed_fields) + "</div>"
       : "";
-    return (
-      '<div class="trace-grid">'
-      + '<div class="sub-box"><h4>Raw Input (Human-Readable)</h4>'
-      + bulletsHtml
-      + (texts.length && Object.keys(metaRaw).length ? kvRows(metaRaw) : "")
-      + urlHtml + rawJsonHtml + prevHtml
-      + "</div>"
-      + txHtml
-      + "</div>"
-    );
+    return mapHtml + '<div class="trace-grid">' + rawHtml + txHtml + "</div>";
   }
 
   const searchInput = document.getElementById("trace-search");
@@ -441,7 +592,8 @@ _SCRIPT_JS: Final = """\
     const r = ruleSelect ? ruleSelect.value : "";
     const l = licSelect ? licSelect.value : "";
     const matched = report.traces.filter((t) => {
-      if (h && (t.heading || "") !== h) return false;
+      const topicVal = t.heading || (t.aid ? "AID " + t.aid : "");
+      if (h && topicVal !== h) return false;
       if (r && (t.parser_rule || "") !== r) return false;
       if (l && t.license !== l) return false;
       if (!q) return true;
@@ -482,8 +634,19 @@ _SCRIPT_JS: Final = """\
     }
     const rowsHtml = matched.map((t, idx) => {
       const texts = extractPubchemTexts(t.raw_fields);
-      const excerpt = texts.length
-        ? texts[0] : (t.raw_fields.activity_outcome || t.record_id);
+      const assay = splitAssayReadouts(t.raw_fields);
+      let excerpt = t.raw_fields.activity_outcome || t.record_id;
+      if (texts.length) {
+        excerpt = texts[0];
+      } else if (assay) {
+        const actType = t.transformed_fields && t.transformed_fields.activity_type;
+        const hit = assay.summary.find((x) => x[0] === actType) || assay.summary[0];
+        const parts = [];
+        if (hit) parts.push(hit[0] + ": " + hit[1] + (hit[2] ? " " + hit[2] : ""));
+        if (t.raw_fields.activity_outcome) parts.push(t.raw_fields.activity_outcome);
+        if (assay.curve.length) parts.push(assay.curve.length + " curve pts");
+        excerpt = parts.join(" · ") || excerpt;
+      }
       const clipped = excerpt.length > 90 ? excerpt.slice(0, 87) + "..." : excerpt;
       const idLabel = t.cid ? "CID " + t.cid : (t.aid ? "AID " + t.aid : t.record_id);
       const topic = t.heading || (t.aid ? "AID " + t.aid : t.record_set);
@@ -1100,10 +1263,20 @@ def render_html_report(report: InspectReport) -> str:
     embedded_json = json.dumps(report_to_json(report), ensure_ascii=True).replace(
         "</", "<\\/"
     )
-    headings = [t.heading for t in report.traces if t.heading is not None]
+    topics = [
+        t.heading if t.heading is not None else f"AID {t.aid}"
+        for t in report.traces
+        if t.heading is not None or t.aid is not None
+    ]
     rules = [t.parser_rule for t in report.traces if t.parser_rule is not None]
     licenses = [t.license_id for t in report.traces if t.license_id]
     v_cls = _verdict_class(report.verdict)
+    rule_select_html = (
+        '      <select id="trace-rule">'
+        f"{_options_html(rules, 'All parser rules')}</select>\n"
+        if rules
+        else ""
+    )
 
     return (
         "<!DOCTYPE html>\n"
@@ -1159,9 +1332,8 @@ def render_html_report(report: InspectReport) -> str:
         '      <input id="trace-search" type="search"'
         ' placeholder="Search CID, AID, heading, source, SMILES, raw text...">\n'
         '      <select id="trace-heading">'
-        f"{_options_html(headings, 'All headings')}</select>\n"
-        '      <select id="trace-rule">'
-        f"{_options_html(rules, 'All parser rules')}</select>\n"
+        f"{_options_html(topics, 'All headings / assays')}</select>\n"
+        f"{rule_select_html}"
         '      <select id="trace-license">'
         f"{_options_html(licenses, 'All licenses')}</select>\n"
         '      <button id="view-table" class="btn active" type="button">'
