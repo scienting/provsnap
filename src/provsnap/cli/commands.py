@@ -42,6 +42,12 @@ from typing import Annotated, Final
 import typer
 
 from provsnap._core.errors import UsageError
+from provsnap._core.inspecting import (
+    InspectReport,
+    render_ascii_flow,
+    render_mermaid_flow,
+    report_to_json,
+)
 from provsnap._engine.api import (
     BundleResult,
     DeriveTransform,
@@ -57,6 +63,7 @@ from provsnap._engine.api import (
     diff_run,
     export_run,
     gc_run,
+    inspect_run,
     licenses_run,
     lock_run,
     rebuild_run,
@@ -100,6 +107,7 @@ def register(app: typer.Typer, store: typer.Typer) -> None:
     app.command(name="diff")(diff)
     app.command(name="derive")(derive)
     app.command(name="export")(export)
+    app.command(name="inspect")(inspect)
     app.command(name="gc")(gc)
     store.command(name="rebuild")(rebuild)
 
@@ -536,6 +544,127 @@ def export(  # noqa: PLR0913 - CLI options map directly to export parameters
         out.result(export_lines(result), export_data(result))
 
     return Invocation(command="export", json=json, work=work)
+
+
+def inspect(  # noqa: PLR0913 - CLI options map directly to inspection parameters
+    lock: Annotated[
+        Path,
+        typer.Argument(help="The snapshot lockfile to inspect.", show_default=False),
+    ],
+    *,
+    record_set: Annotated[
+        str | None,
+        typer.Option(
+            "--record-set",
+            metavar="NAME",
+            help="Inspect only this record set; omit to inspect every record set.",
+            show_default=False,
+        ),
+    ] = None,
+    sample: Annotated[
+        int,
+        typer.Option(
+            "--sample",
+            metavar="N",
+            min=0,
+            help="Number of matching records to trace unless --all is set.",
+        ),
+    ] = 5,
+    all_rows: Annotated[
+        bool,
+        typer.Option(
+            "--all",
+            help="Show traces for all matching rows instead of sampling.",
+        ),
+    ] = False,
+    cid: Annotated[
+        str | None,
+        typer.Option(
+            "--cid",
+            metavar="CID",
+            help="Filter record traces to this PubChem CID.",
+            show_default=False,
+        ),
+    ] = None,
+    aid: Annotated[
+        str | None,
+        typer.Option(
+            "--aid",
+            metavar="AID",
+            help="Filter record traces to this PubChem BioAssay AID.",
+            show_default=False,
+        ),
+    ] = None,
+    heading: Annotated[
+        str | None,
+        typer.Option(
+            "--heading",
+            metavar="HEADING",
+            help="Filter record traces to this PubChem annotation heading.",
+            show_default=False,
+        ),
+    ] = None,
+    rule: Annotated[
+        str | None,
+        typer.Option(
+            "--rule",
+            metavar="RULE",
+            help="Filter record traces to this parser_rule (for example unparsed).",
+            show_default=False,
+        ),
+    ] = None,
+    raw_preview: Annotated[
+        bool,
+        typer.Option(
+            "--raw-preview",
+            help="Include decoded previews of raw upstream HTTP blobs from the store.",
+        ),
+    ] = False,
+    diagram: Annotated[
+        str,
+        typer.Option(
+            "--diagram",
+            metavar="FORMAT",
+            help="Data-flow diagram format: ascii, mermaid, or none.",
+        ),
+    ] = "ascii",
+    report_md: Annotated[
+        Path | None,
+        typer.Option(
+            "--report-md",
+            metavar="PATH",
+            help="Write a standalone Markdown inspection report with Mermaid diagram.",
+            show_default=False,
+        ),
+    ] = None,
+    json: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> Invocation:
+    """Probe lineage, transformations, parsing audits, and raw-vs-derived records."""
+
+    def work(out: Output, environ: Mapping[str, str]) -> None:
+        result = run_blocking(
+            lambda: inspect_run(
+                lock,
+                record_set=record_set,
+                sample=sample,
+                all_rows=all_rows,
+                cid=cid,
+                aid=aid,
+                heading=heading,
+                rule=rule,
+                raw_preview=raw_preview,
+                diagram=diagram,
+                report_md=report_md,
+                environ=environ,
+                notice=waiting_notice(out),
+            )
+        )
+        out.result(
+            inspect_lines(result, diagram=diagram, report_md=report_md),
+            inspect_data(result, report_md=report_md),
+        )
+
+    return Invocation(command="inspect", json=json, work=work)
 
 
 def gc(
@@ -1172,3 +1301,72 @@ def export_data(result: ExportResult) -> JsonValue:
             for om in result.omissions
         ],
     }
+
+
+def inspect_lines(
+    report: InspectReport,
+    *,
+    diagram: str = "ascii",
+    report_md: Path | None = None,
+) -> list[str]:
+    """Write an inspection report as readable terminal lines."""
+    reasons = f" ({', '.join(report.reason_codes)})" if report.reason_codes else ""
+    lines = [
+        f"snapshot {report.snapshot_id}",
+        f"name {report.name}",
+        f"verdict {report.verdict}{reasons}",
+        f"lineage {len(report.lineage)} snapshot(s)",
+    ]
+    if report_md is not None:
+        lines.append(f"report_md {report_md}")
+    if diagram == "ascii":
+        lines.extend(render_ascii_flow(report))
+    elif diagram == "mermaid":
+        lines.append("MERMAID")
+        lines.extend(render_mermaid_flow(report).splitlines())
+    for pa_a in report.parse_audits:
+        pct = f"{pa_a.parse_rate * 100:.1f}%"
+        lines.append(
+            f"parse_audit {pa_a.record_set} parsed={pa_a.parsed_rows}/"
+            f"{pa_a.total_rows} ({pct}) unparsed={pa_a.unparsed_rows}"
+            f" pointers={pa_a.pointer_rows}"
+        )
+        lines.extend(
+            f"  heading {h.heading}: {h.parsed}/{h.total}"
+            f" ({h.parse_rate * 100:.1f}%) unparsed={h.unparsed}"
+            for h in pa_a.by_heading
+        )
+    for ba_a in report.bioaffinity_audits:
+        lines.append(
+            f"bioaffinity_audit {ba_a.record_set} rows={ba_a.total_rows}"
+            f" p_activity={ba_a.with_p_activity}"
+            f" range=[{ba_a.p_activity_min}, {ba_a.p_activity_max}]"
+            f" median={ba_a.p_activity_median} pmid={ba_a.with_pmid}"
+            f" pdb={ba_a.with_pdb_id} chembl_dup={ba_a.chembl_duplicates}"
+        )
+        lines.extend(
+            f"  target_resolution {res}: {cnt}"
+            for res, cnt in ba_a.by_target_resolution
+        )
+    lines.append(
+        f"traces {len(report.traces)}/{report.total_matching_rows}"
+        + (" (truncated; pass --all for every row)" if report.truncated else "")
+    )
+    for trace in report.traces:
+        lines.append(f"record {trace.record_id} [{trace.license_id}]")
+        if trace.raw_url is not None:
+            lines.append(f"  raw_url {trace.raw_url}")
+        lines.append(f"  raw {trace.raw_fields}")
+        if trace.transformed_fields:
+            lines.append(f"  transformed {trace.transformed_fields}")
+        if trace.raw_artifact_preview is not None:
+            lines.append(f"  raw_preview {trace.raw_artifact_preview}")
+    return lines
+
+
+def inspect_data(report: InspectReport, *, report_md: Path | None = None) -> JsonValue:
+    """Write an inspection report as a JSON object."""
+    payload = report_to_json(report)
+    if isinstance(payload, dict) and report_md is not None:
+        payload["report_md"] = str(report_md)
+    return payload

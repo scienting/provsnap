@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pyarrow as pa
 
+from provsnap._core.inspecting import InspectReport
 from provsnap._engine.bridge import run_blocking
 from provsnap._engine.bundling import BundleResult, bundle_run
 from provsnap._engine.deriving import DeriveTransform, derive_run
@@ -39,6 +40,7 @@ from provsnap._engine.exporting import (
     export_run,
 )
 from provsnap._engine.groups import one_error
+from provsnap._engine.inspecting import inspect_run
 from provsnap._engine.licenses import (
     LicenseReport,
     RecordSetLicenseSummary,
@@ -70,6 +72,7 @@ __all__ = [
     "ExportOmission",
     "ExportResult",
     "HealedBlob",
+    "InspectReport",
     "ItemKind",
     "ItemStatus",
     "LicenseReport",
@@ -93,6 +96,7 @@ __all__ = [
     "export_async",
     "export_run",
     "gc_run",
+    "inspect_run",
     "licenses",
     "licenses_async",
     "licenses_run",

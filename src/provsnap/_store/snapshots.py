@@ -348,6 +348,33 @@ async def read_manifest(
     return await to_thread.run_sync(read)
 
 
+async def read_snapshot_lock(
+    root: StoreRoot, snapshot_id: str, *, chunk_size: int = CHUNK_SIZE
+) -> bytes | None:
+    """Read a stored snapshot's `snapshot.lock` bytes bounded by `MAX_LOCK_SIZE`.
+
+    Args:
+        root: The store's open root.
+        snapshot_id: The snapshot's ID, a digest string.
+        chunk_size: The most bytes that one read moves.
+
+    Returns:
+        The lockfile bytes, or `None` when the snapshot directory or lock is absent.
+    """
+    directory = snapshot_directory(snapshot_id)
+    path = snapshot_lock_path(snapshot_id)
+
+    def read() -> bytes | None:
+        with _opened(root, directory) as handle:
+            if handle is None:
+                return None
+            return read_whole(
+                root, handle, path, chunk_size=chunk_size, limit=MAX_LOCK_SIZE
+            )
+
+    return await to_thread.run_sync(read)
+
+
 async def referenced_blobs(
     root: StoreRoot,
     *,
