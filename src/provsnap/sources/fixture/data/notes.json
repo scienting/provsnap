@@ -1,0 +1,24 @@
+{
+  "notes": [
+    {
+      "first_public": "2026-01-10",
+      "id": "a001",
+      "text": "A plain note."
+    },
+    {
+      "first_public": "2026-02",
+      "id": "a002",
+      "text": "An escape: \u001b[31mred\u001b[0m, then plain."
+    },
+    {
+      "first_public": "2026-03-05",
+      "id": "a004",
+      "text": "A carriage return\rand a bell\u0007 in one note."
+    },
+    {
+      "first_public": "2026-08-21",
+      "id": "a005",
+      "text": "Bidirectional: \u202eright to left\u202c and \u2066isolated\u2069."
+    }
+  ]
+}

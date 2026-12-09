@@ -1,0 +1,43 @@
+{
+  "pubchem": {
+    "compounds": {
+      "9000000000000001": "returned",
+      "9000000000000007": "returned",
+      "900000000000010": "returned",
+      "9000000000000013": "returned",
+      "9000000000000019": "removed",
+      "9000000000000023": "returned",
+      "9007199254740991": "omitted"
+    },
+    "assays": {
+      "9000000000000101": {"status": "returned", "dsn": "synthetic-depositor-a", "version": 1, "revision": 2},
+      "9000000000000102": {"status": "returned", "dsn": "synthetic-depositor-c", "version": 3, "revision": 1},
+      "9000000000000103": {"status": "returned", "dsn": null, "version": 2, "revision": 1},
+      "9000000000000104": {"status": "removed"},
+      "9000000000000105": {"status": "omitted"}
+    },
+    "sources": [
+      {"dsn": "synthetic-a", "name": "Synthetic Source A"},
+      {"dsn": "synthetic-b", "name": "Synthetic Source B"},
+      {"dsn": "synthetic-depositor-a", "name": "Synthetic Depositor A"},
+      {"dsn": "synthetic-depositor-c", "name": "Synthetic Depositor C"}
+    ],
+    "headings": [
+      {"heading": "Solubility", "heading_type": "Compound"},
+      {"heading": "Toxicity", "heading_type": "Compound"},
+      {"heading": "Toxicity (Complete)", "heading_type": "Compound"},
+      {"heading": "Toxicity", "heading_type": "Substance"},
+      {"heading": "Uses", "heading_type": "Compound"}
+    ]
+  },
+  "chembl": {
+    "src_ids": ["1", "7", "37", "38"]
+  },
+  "rcsb": {
+    "pdb_1abc0001": "returned",
+    "pdb_1def0002": "returned",
+    "pdb_1ghi0003": "returned",
+    "pdb_10000004": "returned",
+    "pdb_10000005": "removed"
+  }
+}

@@ -1,0 +1,28 @@
+# Local working files
+/sandbox/
+
+# pixi environments
+/.pixi/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Test, lint, and coverage caches
+/.benchmarks/
+/.coverage
+/.coverage.*
+/.hypothesis/
+/.pytest_cache/
+/.ruff_cache/
+/htmlcov/
+
+# Build output, including the smoke-install virtual environments
+/build/
+/dist/
+
+# Zensical's build cache; the site itself goes to build/docs
+/.cache/
+
+# mutmut's working copy of the source tree
+/mutants/

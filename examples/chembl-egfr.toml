@@ -1,0 +1,21 @@
+name = "chembl-egfr-starter"
+version = "1"
+
+[[source]]
+id = "chembl"
+release = "37"
+
+[[source.select.query]]
+name = "egfr_activities"
+sql = "SELECT activity_id, src_id, year, pchembl_value FROM activities WHERE pchembl_value IS NOT NULL"
+id_prefix = "chembl.activity"
+key = ["activity_id"]
+public_year = "year"
+source_column = "src_id"
+sources = { exclude = [37] }
+columns = [
+  { name = "activity_id", type = "int", nullable = false },
+  { name = "src_id", type = "int" },
+  { name = "year", type = "int" },
+  { name = "pchembl_value", type = "float64" },
+]

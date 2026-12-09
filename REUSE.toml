@@ -1,0 +1,104 @@
+version = 1
+
+# Python files carry their own SPDX header, which Ruff's `CPY001` enforces. The
+# patterns name files or file types, never a whole directory, so that none can
+# reach a third-party fixture under `tests/`; the fixture-license guard checks that.
+[[annotations]]
+path = [
+  ".coveragerc.toml",
+  ".github/workflows/*.yml",
+  ".gitignore",
+  ".harper-dictionary.txt",
+  ".pre-commit-config.yaml",
+  ".vscode/harper-ls",
+  ".vscode/settings.json",
+  ".vscode/tasks.json",
+  "CONTRIBUTING.md",
+  "NOTICE",
+  "README.md",
+  "REUSE.toml",
+  "docs/**/*.md",
+  "docs/assets/*.svg",
+  "examples/*.md",
+  "examples/*.toml",
+  "hatch.toml",
+  "pixi.lock",
+  "pixi.toml",
+  "pyproject.toml",
+  "pytest.toml",
+  "ruff.toml",
+  "setup.cfg",
+  "skills/provsnap/SKILL.md",
+  "src/provsnap/py.typed",
+  "src/provsnap/sources/fixture/data/README.md",
+  "tests/**/README.md",
+  "ty.toml",
+  "zensical.toml",
+]
+SPDX-FileCopyrightText = "2026 Scienting"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The lock-v1 known-answer vectors are synthetic data written for this project,
+# and our data is CC0-1.0 or public domain, never Apache-2.0.
+[[annotations]]
+path = ["docs/spec/lock-v1-vectors.json"]
+SPDX-FileCopyrightText = "2026 Scienting"
+SPDX-License-Identifier = "CC0-1.0"
+
+# The pin of Harper's release holds data: a version and the digests of its
+# archives. The fixture-license guard holds every file under `tests/` that is
+# not Python to the data license.
+[[annotations]]
+path = ["tests/_guards/harper.toml"]
+SPDX-FileCopyrightText = "2026 Scienting"
+SPDX-License-Identifier = "CC0-1.0"
+
+# The lock JSON Schema is generated from our lock models, so it takes their
+# license, not the data license.
+[[annotations]]
+path = ["docs/spec/lock-v1.schema.json"]
+SPDX-FileCopyrightText = "2026 Scienting"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The golden fixtures and IDs are synthetic data written for this project and
+# hold no upstream data. The patterns name file types, so that no Python source
+# or README under `tests/golden/` matches them.
+[[annotations]]
+path = [
+  "tests/golden/golden-ids.json",
+  "tests/golden/fixtures/golden-v1.lock",
+  "tests/golden/fixtures/**/*.gz",
+  "tests/golden/fixtures/**/*.json",
+  "tests/golden/fixtures/**/*.jsonl",
+  "tests/golden/fixtures/**/*.sql",
+  "tests/golden/fixtures/**/*.toml",
+  "tests/golden/fixtures/**/*.txt",
+]
+SPDX-FileCopyrightText = "2026 Scienting"
+SPDX-License-Identifier = "CC0-1.0"
+
+# The fixture adapter's data are synthetic data written for provsnap, and its
+# README dedicates them to the public domain. The patterns name file types, so
+# that none matches the README beside the data, which is documentation.
+[[annotations]]
+path = [
+  "src/provsnap/sources/fixture/data/*.gz",
+  "src/provsnap/sources/fixture/data/*.json",
+]
+SPDX-FileCopyrightText = "2026 Scienting"
+SPDX-License-Identifier = "CC0-1.0"
+
+# The license registry is data: the facts of licenses, and rules that cite the
+# statements they rest on.
+[[annotations]]
+path = ["src/provsnap/licenses/registry.toml"]
+SPDX-FileCopyrightText = "2026 Scienting"
+SPDX-License-Identifier = "CC0-1.0"
+
+# The exit criterion's recipe and its ID file are synthetic data written for this
+# project. They are named by their exact paths, so that no other file under
+# `tests/exit/` matches.
+[[annotations]]
+path = ["tests/exit/ids.txt", "tests/exit/recipe.toml"]
+SPDX-FileCopyrightText = "2026 Scienting"
+SPDX-License-Identifier = "CC0-1.0"

@@ -1,0 +1,61 @@
+# The golden recipe: one source of each kind, in lock-v1. Its ID list has
+# extended PDB IDs in mixed case and with a repeat, so that normalization has
+# work to do. Its PubChem selection has all three parts: whole headings, one
+# restricted to a source and one to a label; named compounds, with a heading
+# of their own; and assays, with a depositor to exclude. Sources are named by
+# display name and by DSN. The ChEMBL query excludes two `src_id` values.
+# Every identifier and value is invented, and no identifier is in the range
+# that its source has used.
+
+name = "golden-m1"
+version = "0.1.0"
+
+[[source]]
+id = "rcsb"
+as_of = 2026-11-25
+
+[source.select]
+ids = ["PDB_1DEF0002", "pdb_1abc0001", "PDB_10000005", "pdb_10000004", "pdb_1GHI0003", "Pdb_1def0002"]
+files = ["mmcif"]
+public = { since = 2019-01-01, before = 2021-10-01 }
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+headings = [
+  { heading = "Toxicity", sources = { include = ["Synthetic Source A"] } },
+  { heading = "Solubility", labels = ["CC0-1.0"] },
+]
+record_sets = ["compounds", "annotations", "bioactivities", "annotation_compound_links"]
+
+[source.select.compounds]
+ids_file = "ids/pubchem.txt"
+headings = ["Uses"]
+
+[source.select.assays]
+ids = ["9000000000000101", "9000000000000105", "0009000000000000103", "9000000000000102", "9000000000000104"]
+sources = { exclude = ["synthetic-depositor-c"] }
+
+[[source]]
+id = "chembl"
+release = "37"
+
+[source.select]
+public = { before = 2021-10-01 }
+
+[[source.select.query]]
+name = "egfr_activities"
+sql_file = "queries/egfr_activities.sql"
+id_prefix = "chembl.activity"
+key = ["activity_id"]
+public_year = "year"
+source_column = "src_id"
+sources = { exclude = [37, "0038"] }
+columns = [
+  { name = "standard_value", type = "float64" },
+  { name = "activity_id", type = "int", nullable = false },
+  { name = "standard_relation", type = "string", hashed = true },
+  { name = "year", type = "int" },
+  { name = "src_id", type = "int" },
+]

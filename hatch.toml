@@ -1,0 +1,23 @@
+[version]
+source = "vcs"
+fallback-version = "0.0"
+
+[build.targets.wheel]
+packages = ["src/provsnap"]
+
+[build.targets.sdist]
+include = [
+  "/.coveragerc.toml",
+  "/LICENSE",
+  "/LICENSES",
+  "/NOTICE",
+  "/README.md",
+  "/REUSE.toml",
+  "/pixi.toml",
+  "/pytest.toml",
+  "/ruff.toml",
+  "/setup.cfg",
+  "/src",
+  "/tests",
+  "/ty.toml",
+]

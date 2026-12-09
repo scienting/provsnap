@@ -1,0 +1,10 @@
+name = "m3a-exit"
+version = "1"
+
+[[source]]
+id = "fixture"
+as_of = 2026-05-01
+
+[source.select]
+ids_file = "ids.txt"
+record_sets = ["items", "notes"]

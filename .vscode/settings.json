@@ -1,0 +1,58 @@
+{
+    // Harper's settings. The editor runs Harper through `.vscode/harper-ls`,
+    // and `pixi run grammar` through the same proxy, which reads these
+    // settings and no others, so the two show the same lints (ADR 0050).
+    "harper.path": ".vscode/harper-ls",
+    "harper.dialect": "American",
+    "harper.workspaceDictPath": ".harper-dictionary.txt",
+    "harper.excludePatterns": [
+        "**/CHANGELOG.md",
+        "**/LICENSE",
+        "**/.harper-dictionary.txt",
+    ],
+    "harper.maxFileLength": 400000,
+    "harper.diagnosticSeverity": "warning",
+
+    // Each rule below is off because it misreads correct technical English.
+    // It reads a number before "criterion" as a plural: "the 0.1 criterion".
+    "harper.linters.CriteriaPhenomena": false,
+    // It flags "every one of them", which means each of them.
+    "harper.linters.Everyone": false,
+    // `Args` is the name of a Google-style docstring section.
+    "harper.linters.ExpandArgument": false,
+    // `Ctrl-C` is the standard name of the key chord.
+    "harper.linters.ExpandControl": false,
+    // `MiB` and `KiB` are the standard IEC unit symbols.
+    "harper.linters.ExpandMemoryShorthands": false,
+    // It flags the possessive "its".
+    "harper.linters.ItsContraction": false,
+    // It flags participles used as adjectives and count nouns: "a leading zero".
+    "harper.linters.MassNouns": false,
+    // It flags complete sentences such as "A lock is hostile input."
+    "harper.linters.MissingPreposition": false,
+    // It reads nouns as infinitives: "needs trust", "fails closed".
+    "harper.linters.MissingTo": false,
+    // By its own message, the form it flags is not an error.
+    "harper.linters.MoreAdjective": false,
+    // It flags "no body", as in a commit message with no body.
+    "harper.linters.Nobody": false,
+    // It flags the names of standards and dates: "JSON Schema 2020-12",
+    // "FIPS 180-4", "IEEE 754-2019", and "2028-10".
+    "harper.linters.NumericRangeEnDash": false,
+    // It flags counted phrases: "one of the two".
+    "harper.linters.OneOfTheSingular": false,
+    // It flags "over all mutants".
+    "harper.linters.Overall": false,
+    // It flags "tests passed" as a misspelling of "past".
+    "harper.linters.PassedPast": false,
+    // It flags standard technical nouns: "cleanup", "plugin".
+    "harper.linters.PhrasalVerbAsCompoundNoun": false,
+    // It reads a possessive `'s` as a second "is".
+    "harper.linters.SingleBe": false,
+    // It flags relative clauses: "an adapter that emits a list".
+    "harper.linters.ThatThan": false,
+    // It flags the possessive "their".
+    "harper.linters.TheirToTheyre": false,
+    // It flags "rounds to one" and "ties to even".
+    "harper.linters.ToTwoToo": false
+}

@@ -1,0 +1,16 @@
+# The release of Harper's language server that the editor and the grammar gate
+# run (ADR 0050). For each platform that pixi supports, it gives the SHA-256
+# digests of the release's archive and of the server inside it.
+# `pixi run harper-update` writes this file.
+
+version = "3.3.0"
+
+[archive-sha256]
+x86_64-unknown-linux-musl = "45e35a06952636caebc3145601574f446c0e9e536ee441f42ba73cd3ce8f5855"
+x86_64-apple-darwin = "871a6116635ca37020de2d48a907f637a40355d97641dc56511fa5f85a65988d"
+aarch64-apple-darwin = "bd640c5a1e80f61e602b9cde6c40d29612ce791528ae5081fbfd80a57308cd9f"
+
+[server-sha256]
+x86_64-unknown-linux-musl = "c39065ad58c6c16abddfce00a7a08222ad19ec78092aeaa5422d1c0e2da68d93"
+x86_64-apple-darwin = "701a2c49e15d98422fcafd973d7ecd0dd7d965b4bf0c4e5a81998bf3fca6c87e"
+aarch64-apple-darwin = "cbe584977b11c7859743401eeef58c193e2debe97eec17103e661496e2499ba7"

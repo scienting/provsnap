@@ -1,0 +1,40 @@
+minimum_pre_commit_version: "4.7.0"
+default_install_hook_types: [pre-commit, pre-merge-commit]
+default_stages: [pre-commit, pre-merge-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: no-commit-to-main
+        name: refuse commits on main
+        entry: >-
+          sh -c 'if [ "$(git symbolic-ref --quiet --short HEAD)" = main ]; then
+          echo "Do not commit on main. Commit on a branch made from dev." >&2;
+          exit 1; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: fmt-check
+        name: ruff format --check
+        entry: pixi run --locked fmt-check
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: lint
+        name: ruff check
+        entry: pixi run --locked lint
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: reuse
+        name: reuse lint
+        entry: pixi run --locked reuse
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: grammar
+        name: harper grammar check
+        entry: pixi run --locked grammar
+        language: system
+        pass_filenames: false
+        always_run: true

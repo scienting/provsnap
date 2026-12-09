@@ -1,0 +1,11 @@
+[environment]
+python-version = "3.12"
+
+[src]
+include = ["src", "tests"]
+
+[analysis]
+respect-type-ignore-comments = false
+
+[rules]
+all = "error"

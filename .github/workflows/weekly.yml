@@ -1,0 +1,152 @@
+# The work is split in two jobs, so that code from newly resolved packages never
+# runs next to a token that can write. `update` installs and runs that code with a
+# read-only token. `push` holds the only write permission in any workflow and
+# runs nothing from the repository or from the artifact: it checks out the commit
+# that `update` started from, copies in the new `pixi.lock`, and pushes it.
+name: Weekly dependency update
+
+on:
+  # Started by hand only, while hosted CI is not a source of truth (ADR 0046).
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update and audit pixi.lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read # to check out the repository
+    defaults:
+      run:
+        # Adds -o pipefail to the runner's default `bash -e`.
+        shell: bash
+    outputs:
+      changed: ${{ steps.lock.outputs.changed }}
+      sha: ${{ steps.base.outputs.sha }}
+    steps:
+      - name: Check out dev
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          # hatch-vcs derives the version from the full history and its tags.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Recorded before any dependency code runs. The push job checks out this
+      # commit and accepts it only if it is on dev.
+      - name: Record the commit the update starts from
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up pixi
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: v0.85.0
+          run-install: false
+          # No cache, so that nothing restored from another run reaches the
+          # artifact.
+          cache: false
+
+      - name: Update pixi.lock
+        run: pixi update
+
+      - name: Audit the updated lock
+        run: pixi run --locked audit
+
+      - name: Record whether pixi.lock changed
+        id: lock
+        run: |
+          if git diff --quiet -- pixi.lock; then
+            echo "pixi.lock is already up to date, so there is nothing to push."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload pixi.lock
+        if: steps.lock.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pixi-lock
+          path: pixi.lock
+          if-no-files-found: error
+          retention-days: 1
+
+  push:
+    name: Push pixi.lock to a new branch
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to push the chore/deps-YYYY-MM-DD branch
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the commit the update started from
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.update.outputs.sha }}
+          # Fetches every branch, so that the commit can be checked against
+          # dev below.
+          fetch-depth: 0
+          # The token stays out of `.git/config`; only the push below receives it.
+          persist-credentials: false
+
+      # Outside the checkout, so that nothing in the artifact but `pixi.lock`
+      # lands in the working tree.
+      - name: Download pixi.lock
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pixi-lock
+          path: ${{ runner.temp }}/pixi-lock
+
+      # The first command turns hooks off for this clone, so no later git command
+      # in this step runs a hook with the token in its environment. The token
+      # reaches git through `GIT_CONFIG_*` variables, as an HTTP header scoped to
+      # the server URL, so it never appears on a command line or in `.git/config`.
+      # The dev check names the remote-tracking ref in full, so a tag called
+      # `origin/dev` cannot stand in for it. A second run on the same day fails,
+      # because the branch already exists and is never force-pushed.
+      - name: Push pixi.lock to a new branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SERVER_URL: ${{ github.server_url }}
+          PUSH_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          BASE_SHA: ${{ needs.update.outputs.sha }}
+        run: |
+          git config --local core.hooksPath /dev/null
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+            ! git merge-base --is-ancestor "$BASE_SHA" refs/remotes/origin/dev; then
+            echo "The update did not start from a commit on dev." >&2
+            exit 1
+          fi
+          lock="$RUNNER_TEMP/pixi-lock/pixi.lock"
+          if [[ ! -f "$lock" || -L "$lock" ]]; then
+            echo "The artifact holds no regular pixi.lock file." >&2
+            exit 1
+          fi
+          cp -- "$lock" pixi.lock
+          if git diff --quiet -- pixi.lock; then
+            echo "pixi.lock is already up to date, so there is nothing to push."
+            exit 0
+          fi
+          branch="chore/deps-$(date -u +%F)"
+          git switch --create "$branch"
+          git add -- pixi.lock
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --message "chore(deps): update pixi.lock to the newest compatible versions"
+          auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 --wrap=0)"
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.$SERVER_URL/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git push "$PUSH_URL" "HEAD:refs/heads/$branch"

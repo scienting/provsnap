@@ -1,0 +1,4 @@
+{"assay": "9000000000000101", "keys": [{}], "record": {"_id": "pubchem.bioactivity:9000000000000101/1", "_public_on": "2014-02-03", "_public_precision": "day", "activity_value": "0.250", "aid": "9000000000000101", "outcome": "active"}}
+{"assay": "9000000000000101", "keys": [{}], "record": {"_id": "pubchem.bioactivity:9000000000000101/2", "_public_on": "2014-02-03", "_public_precision": "day", "activity_value": null, "aid": "9000000000000101", "outcome": "inactive"}}
+{"assay": "9000000000000102", "keys": [{}], "record": {"_id": "pubchem.bioactivity:9000000000000102/1", "_public_on": "2015-09-30", "_public_precision": "day", "activity_value": 4, "aid": "9000000000000102", "outcome": "active"}}
+{"assay": "9000000000000103", "keys": [{}], "record": {"_id": "pubchem.bioactivity:9000000000000103/1", "_public_on": "2016-01-01", "_public_precision": "year", "activity_value": 12, "aid": "9000000000000103", "outcome": "inconclusive"}}

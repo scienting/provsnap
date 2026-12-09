@@ -1,0 +1,158 @@
+[project]
+site_name = "provsnap"
+site_description = "Hash-pinned lockfiles for biomedical and scientific data"
+site_author = "Scienting"
+copyright = "Copyright 2026 Scienting"
+docs_dir = "docs"
+site_dir = "build/docs"
+strict = true
+nav = [
+  { "Home" = "index.md" },
+  { "Quickstart" = "quickstart.md" },
+  { "Guides" = [
+    "guides/hpc-and-benchmarks.md",
+  ] },
+  { "API Reference" = "api.md" },
+  { "Lock-File Specification" = [
+    "spec/README.md",
+    "spec/lock-v1.md",
+  ] },
+  { "Architecture Decisions" = [
+    "adr/index.md",
+    { "Product and Scope" = [
+      "adr/0001-record-architecture-decisions.md",
+      "adr/0002-the-lockfile-is-the-product.md",
+      "adr/0003-provsnap-hosts-nothing.md",
+      "adr/0004-scope-of-0-1.md",
+      "adr/0005-apache-original-code-no-gpl-in-runtime.md",
+      "adr/0006-data-is-never-apache-licensed.md",
+      "adr/0007-supported-platforms-and-python-versions.md",
+      "adr/0101-0-1-release-reconciliation-and-positioning.md",
+    ] },
+    { "Architecture" = [
+      "adr/0008-pure-core-behind-six-ports.md",
+      "adr/0009-anyio-for-concurrency.md",
+      "adr/0010-pydantic-strict-frozen-json-native-lock-fields.md",
+      "adr/0011-public-api-shape.md",
+      "adr/0012-typer-with-a-cli-contract-test.md",
+      "adr/0013-exit-codes-and-error-model.md",
+      "adr/0070-one-order-for-every-error-family.md",
+      "adr/0089-a-run-of-the-engine.md",
+      "adr/0090-command-line-interface-and-python-api.md",
+      "adr/0094-public-verified-table-reading.md",
+      "adr/0100-diff-derive-and-export.md",
+    ] },
+    { "Recipes and the Specification" = [
+      "adr/0014-toml-recipes.md",
+      "adr/0015-toml-1-0-with-fixed-limits.md",
+      "adr/0016-normative-specification-and-blind-verifier.md",
+      "adr/0017-lock-in-three-parts.md",
+      "adr/0018-canonical-json-and-number-domain.md",
+    ] },
+    { "Hashing" = [
+      "adr/0019-unicode-without-normalization.md",
+      "adr/0020-record-hash-coverage.md",
+      "adr/0021-schema-hash.md",
+      "adr/0022-sequence-digest.md",
+      "adr/0023-record-set-root-merkle-tree.md",
+    ] },
+    { "Lock Semantics" = [
+      "adr/0024-selection-recorded-in-the-lock.md",
+      "adr/0025-date-window-semantics.md",
+      "adr/0026-as-of-tiers.md",
+      "adr/0027-derivation-records.md",
+      "adr/0028-lock-versioning-and-strict-reading.md",
+      "adr/0029-determinism-scope.md",
+      "adr/0082-how-writers-build-a-lock.md",
+      "adr/0088-retrieval-manifest-repeated-lock-and-verify.md",
+    ] },
+    { "Licensing and the Network" = [
+      "adr/0030-license-engine.md",
+      "adr/0031-adapter-protocol-and-plugin-loading.md",
+      "adr/0032-httpx2-behind-one-transport-module.md",
+      "adr/0033-network-politeness.md",
+      "adr/0060-pubchem-rate-and-throttling-status.md",
+      "adr/0061-named-files-only-on-file-hosts.md",
+      "adr/0062-request-and-byte-ceilings.md",
+      "adr/0063-host-lock-in-a-per-user-location.md",
+      "adr/0064-politeness-numbers.md",
+      "adr/0065-redacting-http-library-log-records.md",
+      "adr/0066-network-events-through-an-injected-sink.md",
+      "adr/0071-transport-resolves-proxies.md",
+      "adr/0084-adapter-protocol-and-contract-suite.md",
+      "adr/0091-shipped-license-registry.md",
+    ] },
+    { "Sources and Storage" = [
+      "adr/0034-user-agent-with-a-contact-address.md",
+      "adr/0035-pubchem-fetch-paths.md",
+      "adr/0036-chembl-query-contract-and-sql-sandbox.md",
+      "adr/0037-store-and-catalog-consistency.md",
+      "adr/0038-bundle-verification.md",
+      "adr/0057-pubchem-bioactivities.md",
+      "adr/0058-pubchem-selection-in-the-lock.md",
+      "adr/0059-one-source-filter-for-every-source.md",
+      "adr/0068-strict-response-schemas-for-every-built-in-adapter.md",
+      "adr/0072-blobs-hashed-on-every-read-and-healed.md",
+      "adr/0073-store-permissions-temporaries-and-modes.md",
+      "adr/0074-catalog-checked-open-and-connection.md",
+      "adr/0075-temporaries-partials-and-resume-after-a-kill.md",
+      "adr/0076-disk-space-before-and-during-a-run.md",
+      "adr/0077-revalidating-stored-files.md",
+      "adr/0078-store-paths-location-and-run-id.md",
+      "adr/0079-run-journal-file.md",
+      "adr/0080-store-lock-gc-and-rebuild.md",
+      "adr/0081-record-set-tables-land-in-m3a.md",
+      "adr/0085-fixture-adapter.md",
+      "adr/0086-record-set-tables.md",
+      "adr/0087-catalog-version-2-and-referenced-set.md",
+      "adr/0093-rcsb-adapter-and-read-only-post.md",
+      "adr/0095-pubchem-api-adapter.md",
+      "adr/0096-pubchem-record-schemas.md",
+      "adr/0097-huggingface-hub-adapter.md",
+      "adr/0098-bundle-format-and-sync.md",
+      "adr/0099-chembl-adapter.md",
+    ] },
+    { "Toolchain" = [
+      "adr/0039-toolchain-pixi-hatchling-ruff.md",
+      "adr/0040-one-configuration-file-per-tool.md",
+      "adr/0041-pixi-environments-and-dependency-floors.md",
+      "adr/0042-ty-type-gate-and-anyio-argument-rule.md",
+      "adr/0043-google-style-docstrings.md",
+      "adr/0044-coverage-floors-and-mutation-testing.md",
+      "adr/0067-mutation-testing-of-the-politeness-modules.md",
+      "adr/0083-mutation-testing-and-guards-of-the-store.md",
+      "adr/0092-mutation-testing-and-guards-of-the-engine.md",
+    ] },
+    { "Quality and Documentation" = [
+      "adr/0045-test-guards.md",
+      "adr/0046-local-gates-as-the-source-of-truth.md",
+      "adr/0047-reuse-and-spdx-headers.md",
+      "adr/0048-docs-toolchain.md",
+      "adr/0049-one-sentence-per-line.md",
+      "adr/0050-grammar-and-spelling-with-harper.md",
+    ] },
+    { "Process and Release" = [
+      "adr/0051-branches-review-batches-and-merges.md",
+      "adr/0052-milestones-with-local-exit-criteria.md",
+      "adr/0053-commit-messages-and-changelog.md",
+      "adr/0054-no-tags-before-0-1.md",
+      "adr/0055-releases-through-trusted-publishing.md",
+      "adr/0056-dependency-updates.md",
+      "adr/0069-m4-split-into-api-and-bulk-milestones.md",
+    ] },
+    "adr/0000-template.md",
+  ] },
+]
+
+[project.theme]
+font = false
+features = ["navigation.indexes"]
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["src"]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "google"
+members_order = "source"
+show_root_heading = true
+show_source = false

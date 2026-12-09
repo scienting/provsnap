@@ -1,0 +1,248 @@
+# SPDX-FileCopyrightText: 2026 Scienting
+# SPDX-License-Identifier: Apache-2.0
+"""Tests for M4b PubChem bulk FTP parsers, bounds, and cross-path root equality."""
+
+import datetime as dt
+import gzip
+import hashlib
+import json
+
+import pytest
+
+from provsnap._core.errors import UpstreamError
+from provsnap._core.merkle import data_root
+from provsnap._core.records import record_sha256
+from provsnap.sources.pubchem.adapter import (
+    COMPOUNDS,
+    PubchemAdapter,
+    _compounds_batch,
+    assay_summary_url,
+)
+from provsnap.sources.pubchem.bulk import (
+    BIOACTIVITIES_TSV_URL,
+    parse_bioactivities_tsv,
+    parse_cid_dates,
+    parse_sdf_compounds,
+    sdf_chunk_url,
+    verify_ncbi_md5,
+)
+from provsnap.sources.pubchem.responses import parse_compounds_csv
+from provsnap.testing import Scenario, check_adapter
+
+SAMPLE_SDF = """\
+2244
+  -OEChem-01012600002D
+
+  0  0  0     0  0  0  0  0  0999 V2000
+M  END
+> <PUBCHEM_COMPOUND_CID>
+2244
+
+> <PUBCHEM_MOLECULAR_FORMULA>
+C9H8O4
+
+> <PUBCHEM_MOLECULAR_WEIGHT>
+180.16
+
+> <PUBCHEM_SMILES>
+CC(=O)OC1=CC=CC=C1C(=O)O
+
+> <PUBCHEM_CONNECTIVITY_SMILES>
+CC(=O)OC1=CC=CC=C1C(=O)O
+
+> <PUBCHEM_IUPAC_INCHI>
+InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)
+
+> <PUBCHEM_IUPAC_INCHIKEY>
+BSYNRYMUTXBXSQ-UHFFFAOYSA-N
+
+> <PUBCHEM_EXACT_MASS>
+180.04225873
+
+> <PUBCHEM_XLOGP3>
+1.2
+
+> <PUBCHEM_CACTVS_TPSA>
+63.6
+
+> <PUBCHEM_CACTVS_COMPLEXITY>
+212.5
+
+> <PUBCHEM_TOTAL_CHARGE>
+0
+
+> <PUBCHEM_CACTVS_HBOND_DONOR>
+1
+
+> <PUBCHEM_CACTVS_HBOND_ACCEPTOR>
+4
+
+> <PUBCHEM_CACTVS_ROTATABLE_BOND>
+3
+
+> <PUBCHEM_HEAVY_ATOM_COUNT>
+13
+
+$$$$
+"""
+
+SAMPLE_API_CSV = (
+    b"CID,MolecularFormula,MolecularWeight,SMILES,ConnectivitySMILES,InChI,"
+    b"InChIKey,ExactMass,XLogP,TPSA,Complexity,Charge,HBondDonorCount,"
+    b"HBondAcceptorCount,RotatableBondCount,HeavyAtomCount\n"
+    b'2244,"C9H8O4","180.16","CC(=O)OC1=CC=CC=C1C(=O)O",'
+    b'"CC(=O)OC1=CC=CC=C1C(=O)O",'
+    b'"InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)",'
+    b'"BSYNRYMUTXBXSQ-UHFFFAOYSA-N","180.04225873",1.2,63.6,212.5,0,1,4,3,13\n'
+)
+
+SAMPLE_CID_DATES = b"2244\t2004-09-16\n3672\t2004-09-16\n"
+
+
+def test_cross_path_api_and_bulk_sdf_give_identical_compound_root() -> None:
+    """API CSV and Bulk `SDF.gz` + `CID-Date.gz` yield identical roots (ADR 0035)."""
+    api_rows = parse_compounds_csv(SAMPLE_API_CSV)
+    api_dates: dict[str, dt.date | None] = {"2244": dt.date(2004, 9, 16)}
+
+    gz_sdf = gzip.compress(SAMPLE_SDF.encode("utf-8"))
+    gz_dates = gzip.compress(SAMPLE_CID_DATES)
+    bulk_rows = parse_sdf_compounds(
+        [gz_sdf[:37], gz_sdf[37:]], wanted_cids=frozenset({"2244"})
+    )
+    bulk_dates_raw = parse_cid_dates(
+        [gz_dates[:15], gz_dates[15:]], wanted_cids=frozenset({"2244"})
+    )
+    bulk_dates: dict[str, dt.date | None] = dict(bulk_dates_raw)
+
+    assert bulk_rows == api_rows
+    assert bulk_dates == api_dates
+
+    desc = PubchemAdapter.record_sets[COMPOUNDS].description
+    api_batch = _compounds_batch([api_rows["2244"]], api_dates)
+    bulk_batch = _compounds_batch([bulk_rows["2244"]], bulk_dates)
+    assert api_batch.equals(bulk_batch)
+
+    api_leaves = [(r["_id"], record_sha256(desc, r)) for r in api_batch.to_pylist()]
+    bulk_leaves = [(r["_id"], record_sha256(desc, r)) for r in bulk_batch.to_pylist()]
+    assert data_root(api_leaves) == data_root(bulk_leaves)
+
+
+def test_hostile_sdf_inputs_fail_bounded_with_upstream_error() -> None:
+    """Endless line, oversized record, missing `$$$$`, and bad gzip fail (ADR 0069)."""
+    # Endless line exceeding max_line_bytes.
+    with pytest.raises(UpstreamError, match="maximum length"):
+        parse_sdf_compounds([b"A" * 128], max_line_bytes=64)
+
+    # Oversized record exceeding max_record_bytes.
+    big_record = b"2244\n" + (b"line\n" * 40) + b"$$$$\n"
+    with pytest.raises(UpstreamError, match="maximum size"):
+        parse_sdf_compounds([big_record], max_record_bytes=64)
+
+    # Missing $$$$ terminator.
+    with pytest.raises(UpstreamError, match="terminator"):
+        parse_sdf_compounds([b"2244\n> <PUBCHEM_COMPOUND_CID>\n2244\n"])
+
+    # Corrupt gzip stream.
+    with pytest.raises(UpstreamError, match="gzip"):
+        parse_sdf_compounds([b"\x1f\x8b\x08\x00corrupt"])
+
+
+def test_ncbi_md5_verification_and_chunk_url() -> None:
+    """`verify_ncbi_md5` validates sidecar hashes and `sdf_chunk_url` formats ranges."""
+    assert sdf_chunk_url(1, 500_000) == (
+        "https://ftp.ncbi.nlm.nih.gov/pubchem/Compound/CURRENT-Full/SDF/"
+        "Compound_000000001_000500000.sdf.gz"
+    )
+    payload = b"synthetic-sdf-chunk"
+    digest = hashlib.md5(payload, usedforsecurity=False).hexdigest()
+    verify_ncbi_md5(
+        payload,
+        f"{digest}  Compound_000000001_000500000.sdf.gz\n".encode("ascii"),
+        filename="Compound_000000001_000500000.sdf.gz",
+    )
+    with pytest.raises(UpstreamError, match="MD5 mismatch"):
+        verify_ncbi_md5(
+            payload,
+            f"{'0' * 32}  Compound_000000001_000500000.sdf.gz\n".encode("ascii"),
+            filename="Compound_000000001_000500000.sdf.gz",
+        )
+
+
+def test_bioactivities_tsv_parser_and_bounds() -> None:
+    """`parse_bioactivities_tsv` filters to requested AIDs and rejects hostile lines."""
+    tsv = (
+        b"AID\tSID\tCID\tActivity Outcome\tActivity Name\tActivity Qualifier\t"
+        b"Activity Value [uM]\tTarget Accession\tTarget GeneID\tTaxID\n"
+        b"1000\t101\t2244\tActive\tIC50\t=\t0.5\tP00533\t1956\t9606\n"
+        b"9999\t202\t3672\tInactive\tIC50\t>\t100.0\tP00533\t1956\t9606\n"
+    )
+    rows = parse_bioactivities_tsv(
+        [gzip.compress(tsv)], wanted_aids=frozenset({"1000"})
+    )
+    assert len(rows) == 1
+    assert rows[0].aid == "1000"
+    assert rows[0].sid == "101"
+    assert rows[0].cid == "2244"
+    assert rows[0].activity_value_um == 0.5
+    assert rows[0].target_accession == "P00533"
+
+    with pytest.raises(UpstreamError, match="maximum length"):
+        parse_bioactivities_tsv(
+            [b"AID\tSID\tCID\tActivity Outcome\n" + b"1" * 200 + b"\n"],
+            wanted_aids=frozenset({"1"}),
+            max_line_bytes=64,
+        )
+
+
+@pytest.mark.anyio
+async def test_pubchem_bioactivity_summaries_passes_adapter_contract_suite() -> None:
+    """`pubchem.bioactivity_summaries` passes the `check_adapter` contract suite."""
+    source_table = b"Source Name,DSN\nChEMBL,ChEMBL\n"
+    assay_summary = json.dumps(
+        {
+            "AssaySummaries": {
+                "AssaySummary": [
+                    {
+                        "AID": 1000,
+                        "SourceName": "ChEMBL",
+                        "Version": 2,
+                        "Revision": 1,
+                        "SIDCountAll": 1,
+                        "LastDataChange": {"Year": 2024, "Month": 3, "Day": 15},
+                    }
+                ]
+            }
+        }
+    ).encode("utf-8")
+    tsv_gz = gzip.compress(
+        b"AID\tSID\tCID\tActivity Outcome\tActivity Name\tActivity Qualifier\t"
+        b"Activity Value [uM]\tTarget Accession\tTarget GeneID\tTaxID\n"
+        b"1000\t101\t2244\tActive\tIC50\t=\t0.5\tP00533\t1956\t9606\n"
+    )
+    recipe = """\
+name = "bulk-bio"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+record_sets = ["bioactivity_summaries"]
+
+[source.select.assays]
+ids = ["1000"]
+"""
+    source = Scenario.source_from_recipe(PubchemAdapter, recipe)
+    scenario = Scenario(
+        source=source,
+        releases=None,
+        answers={
+            "https://pubchem.ncbi.nlm.nih.gov/rest/pug/sourcetable/all/CSV": (
+                source_table
+            ),
+            assay_summary_url(("1000",)): assay_summary,
+            BIOACTIVITIES_TSV_URL: tsv_gz,
+        },
+        omitted={},
+    )
+    assert await check_adapter(PubchemAdapter, scenario) == []

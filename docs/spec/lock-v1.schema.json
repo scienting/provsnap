@@ -1,0 +1,1926 @@
+{
+  "$defs": {
+    "Adapter": {
+      "additionalProperties": false,
+      "description": "One adapter that ran.\n\nAttributes:\n    id: The source ID it serves.\n    distribution: The installed package that supplied it.\n    version: That package's version.",
+      "properties": {
+        "distribution": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Distribution",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "distribution",
+        "version"
+      ],
+      "title": "Adapter",
+      "type": "object"
+    },
+    "Artifact": {
+      "additionalProperties": false,
+      "description": "One pinned artifact that a record set reads.\n\nAttributes:\n    source: The `id` of a source of this lock.\n    name: The last segment of the path under which upstream publishes\n        the file: a filename, unique within its source also when letter\n        case is ignored.\n    content_sha256: The digest of its bytes, after one layer of gzip, if\n        any, is removed.\n\nThe model checks `name` only as a string. The filename rules are checked\nafter every other rule of a lock, so `validate_content`, `validate_lock`,\nand `Lock` check them, never this model alone: an artifact is built\nthrough them before its name becomes a path.",
+      "properties": {
+        "content_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Content Sha256",
+          "type": "string"
+        },
+        "name": {
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          },
+          "pattern": "^[\\x21-\\x2e\\x30-\\x5b\\x5d-\\x7e]{1,255}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "name",
+        "content_sha256"
+      ],
+      "title": "Artifact",
+      "type": "object"
+    },
+    "AssayEntry": {
+      "additionalProperties": false,
+      "description": "One assay that a `pubchem` selection reads, at the version it pins.\n\nAttributes:\n    aid: The assay ID.\n    version: The assay's own version, at least 1.\n    revision: The assay's own revision, at least 1.",
+      "properties": {
+        "aid": {
+          "pattern": "^[1-9][0-9]{0,15}$",
+          "title": "Aid",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "aid",
+        "version",
+        "revision"
+      ],
+      "title": "AssayEntry",
+      "type": "object"
+    },
+    "AssayMissing": {
+      "additionalProperties": false,
+      "description": "One requested assay that is not read.\n\nAttributes:\n    id: The assay ID.\n    reason: `removed`, `not_found`, or `excluded_source`.",
+      "properties": {
+        "id": {
+          "pattern": "^[1-9][0-9]{0,15}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "removed",
+            "not_found",
+            "excluded_source"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "AssayMissing",
+      "type": "object"
+    },
+    "AssaysPart": {
+      "additionalProperties": false,
+      "description": "`options.assays` of a `pubchem` selection: the bioactivity part.\n\nEvery requested assay is in `entries` or in `missing`, and in only one\nof them.\n\nAttributes:\n    entries: The assays that are read, sorted by AID in byte order.\n    sources: The source filter on the DSN of each assay's depositor.\n    missing: The requested assays that are not read, sorted by ID.",
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/AssayEntry"
+          },
+          "title": "Entries",
+          "type": "array"
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/AssayMissing"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceFilter"
+        }
+      },
+      "required": [
+        "entries",
+        "sources",
+        "missing"
+      ],
+      "title": "AssaysPart",
+      "type": "object"
+    },
+    "ChemblOptions": {
+      "additionalProperties": false,
+      "description": "The `options` of a `chembl` selection.\n\nAttributes:\n    queries: The declared queries, sorted by name.",
+      "properties": {
+        "queries": {
+          "items": {
+            "$ref": "#/$defs/Query"
+          },
+          "title": "Queries",
+          "type": "array"
+        }
+      },
+      "required": [
+        "queries"
+      ],
+      "title": "ChemblOptions",
+      "type": "object"
+    },
+    "ChemblSelect": {
+      "additionalProperties": false,
+      "description": "The selection of a `chembl` source.\n\nAttributes:\n    ids: Always `None`: the queries discover the rows.\n    missing: The IDs not selected, sorted by ID.\n    record_sets: The names of the queries, sorted.\n    window: The selection window, or `None`.\n    options: The declared queries.",
+      "properties": {
+        "ids": {
+          "title": "Ids",
+          "type": "null"
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/Missing"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/ChemblOptions"
+        },
+        "record_sets": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Record Sets",
+          "type": "array"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Window"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ids",
+        "missing",
+        "record_sets",
+        "window",
+        "options"
+      ],
+      "title": "ChemblSelect",
+      "type": "object"
+    },
+    "ChemblSource": {
+      "additionalProperties": false,
+      "description": "The `chembl` source.\n\nAttributes:\n    id: `chembl`.\n    pin: What fixes the source's state.\n    select: The declared queries.",
+      "properties": {
+        "id": {
+          "const": "chembl",
+          "title": "Id",
+          "type": "string"
+        },
+        "pin": {
+          "$ref": "#/$defs/Pin"
+        },
+        "select": {
+          "$ref": "#/$defs/ChemblSelect"
+        }
+      },
+      "required": [
+        "id",
+        "pin",
+        "select"
+      ],
+      "title": "ChemblSource",
+      "type": "object"
+    },
+    "CidMissing": {
+      "additionalProperties": false,
+      "description": "One named `pubchem` compound that is not selected.\n\nAttributes:\n    id: The compound ID.\n    reason: Why it is not selected.",
+      "properties": {
+        "id": {
+          "pattern": "^[1-9][0-9]{0,15}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "removed",
+            "not_found",
+            "after_pin",
+            "outside_window"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "CidMissing",
+      "type": "object"
+    },
+    "CompoundsPart": {
+      "additionalProperties": false,
+      "description": "`options.compounds` of a `pubchem` selection: the named-compound part.\n\nThe named compounds themselves are `select.ids`.\n\nAttributes:\n    all_headings: Whether every annotation that links a selected named\n        compound is selected, under every heading.\n    headings: The headings whose annotations are selected for the named\n        compounds, and empty when `all_headings` is true.",
+      "properties": {
+        "all_headings": {
+          "title": "All Headings",
+          "type": "boolean"
+        },
+        "headings": {
+          "items": {
+            "$ref": "#/$defs/HeadingEntry"
+          },
+          "title": "Headings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "all_headings",
+        "headings"
+      ],
+      "title": "CompoundsPart",
+      "type": "object"
+    },
+    "Content": {
+      "additionalProperties": false,
+      "description": "Everything that defines the dataset.\n\nIts parsed JSON value is what `provsnap._core.canonical.snapshot_id`\nhashes.\n\nAttributes:\n    name: The recipe's name.\n    version: The recipe's version, as written.\n    parents: The snapshot IDs of the locks this lock was derived from,\n        sorted. Empty for a lock made from a recipe.\n    sources: The sources, sorted by ID. Empty exactly when `parents`\n        is not.\n    artifacts: The pinned artifacts that record sets read, sorted by\n        source, then name. Two with one source and one name break a\n        filename rule, not the order. Empty when `parents` is not.\n    record_sets: The record sets, sorted by name.\n\nThe model checks the names of its artifacts only as strings, and so does\nits order; `validate_content`, `validate_lock`, and `Lock` check the\nfilename rules, never this model alone.",
+      "properties": {
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "title": "Artifacts",
+          "type": "array"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "parents": {
+          "items": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "title": "Parents",
+          "type": "array"
+        },
+        "record_sets": {
+          "items": {
+            "$ref": "#/$defs/RecordSet"
+          },
+          "title": "Record Sets",
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/RcsbSource"
+              },
+              {
+                "$ref": "#/$defs/PubchemSource"
+              },
+              {
+                "$ref": "#/$defs/ChemblSource"
+              },
+              {
+                "$ref": "#/$defs/OtherSource"
+              }
+            ]
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "version": {
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "parents",
+        "sources",
+        "artifacts",
+        "record_sets"
+      ],
+      "title": "Content",
+      "type": "object"
+    },
+    "Context": {
+      "additionalProperties": false,
+      "description": "What differs between rebuilds, covered by neither ID.\n\nA reader never fetches, opens, or runs anything that `context` names.\n\nAttributes:\n    created_at: When the lock was written.\n    tool: The program that wrote it.\n    adapters: The adapters that ran, sorted by ID.\n    environment: The environment of the run.\n    retrieval_manifest: The retrieval manifest, or `None` when the run\n        fetched nothing.\n    retrievals: When each source was read, sorted by source.\n\nThe model checks the manifest's name only as a string. `validate_lock`\nand `Lock` check the filename rules, never this model alone.",
+      "properties": {
+        "adapters": {
+          "items": {
+            "$ref": "#/$defs/Adapter"
+          },
+          "title": "Adapters",
+          "type": "array"
+        },
+        "created_at": {
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "title": "Created At",
+          "type": "string"
+        },
+        "environment": {
+          "$ref": "#/$defs/Environment"
+        },
+        "retrieval_manifest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetrievalManifest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retrievals": {
+          "items": {
+            "$ref": "#/$defs/Retrieval"
+          },
+          "title": "Retrievals",
+          "type": "array"
+        },
+        "tool": {
+          "$ref": "#/$defs/Program"
+        }
+      },
+      "required": [
+        "created_at",
+        "tool",
+        "adapters",
+        "environment",
+        "retrieval_manifest",
+        "retrievals"
+      ],
+      "title": "Context",
+      "type": "object"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "description": "The environment of the run.\n\nAttributes:\n    python: The Python version.\n    pyarrow: The pyarrow version.\n    sqlite: The SQLite version.\n    platform: The platform, such as `linux-64`.",
+      "properties": {
+        "platform": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Platform",
+          "type": "string"
+        },
+        "pyarrow": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Pyarrow",
+          "type": "string"
+        },
+        "python": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Python",
+          "type": "string"
+        },
+        "sqlite": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Sqlite",
+          "type": "string"
+        }
+      },
+      "required": [
+        "python",
+        "pyarrow",
+        "sqlite",
+        "platform"
+      ],
+      "title": "Environment",
+      "type": "object"
+    },
+    "HeadingEntry": {
+      "additionalProperties": false,
+      "description": "One heading entry of a `pubchem` selection.\n\nAn entry selects the annotations of its heading and heading type for which\nevery restriction that it states holds. The two restrictions intersect,\nand the elements of one list are alternatives.\n\nAttributes:\n    heading: The leaf heading, PubChem's `TOCHeading`, exactly as PubChem\n        spells it.\n    heading_type: `Compound`, the one heading type.\n    sources: The source filter on the DSN of each annotation's source.\n    labels: The license labels that the entry is restricted to, sorted; or\n        `None` for no such restriction.",
+      "properties": {
+        "heading": {
+          "minLength": 1,
+          "title": "Heading",
+          "type": "string"
+        },
+        "heading_type": {
+          "const": "Compound",
+          "title": "Heading Type",
+          "type": "string"
+        },
+        "labels": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,127}$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Labels"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceFilter"
+        }
+      },
+      "required": [
+        "heading",
+        "heading_type",
+        "sources",
+        "labels"
+      ],
+      "title": "HeadingEntry",
+      "type": "object"
+    },
+    "HeadingsPart": {
+      "additionalProperties": false,
+      "description": "`options.headings` of a `pubchem` selection: the whole-heading part.\n\nAttributes:\n    missing: The linked compounds that are not selected, sorted by ID,\n        and empty when `linked_compounds` is false.",
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/HeadingEntry"
+          },
+          "minItems": 1,
+          "title": "Entries",
+          "type": "array"
+        },
+        "linked_compounds": {
+          "title": "Linked Compounds",
+          "type": "boolean"
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/LinkedMissing"
+          },
+          "title": "Missing",
+          "type": "array"
+        }
+      },
+      "required": [
+        "entries",
+        "linked_compounds",
+        "missing"
+      ],
+      "title": "HeadingsPart",
+      "type": "object"
+    },
+    "LabelRegistry": {
+      "additionalProperties": false,
+      "description": "`options.registry` of a `pubchem` selection.\n\nThe registry whose rules gave each annotation the license that a label\nrestriction compares, in the forms of `licensing.registry`.\n\nAttributes:\n    version: The registry's own version.\n    sha256: The digest string of the registry file's bytes.",
+      "properties": {
+        "sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "sha256"
+      ],
+      "title": "LabelRegistry",
+      "type": "object"
+    },
+    "LicenseFilterParams": {
+      "additionalProperties": false,
+      "description": "The `params` of `provsnap.license_filter`, version 1.\n\nAttributes:\n    licenses: The license IDs whose records are kept, sorted, not empty.",
+      "properties": {
+        "licenses": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,127}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Licenses",
+          "type": "array"
+        }
+      },
+      "required": [
+        "licenses"
+      ],
+      "title": "LicenseFilterParams",
+      "type": "object"
+    },
+    "LicenseFilterTransform": {
+      "additionalProperties": false,
+      "description": "Version 1 of `provsnap.license_filter`.\n\nIt keeps the records of its input whose `_license` is in the list.\n\nAttributes:\n    id: `provsnap.license_filter`.\n    version: 1.\n    params: The licenses to keep.\n    seed: `None`: it draws no random value.\n    tools: Empty: it runs no outside program.",
+      "properties": {
+        "id": {
+          "const": "provsnap.license_filter",
+          "title": "Id",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/LicenseFilterParams"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "null"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/Tool"
+          },
+          "maxItems": 0,
+          "title": "Tools",
+          "type": "array"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "params",
+        "seed",
+        "tools"
+      ],
+      "title": "LicenseFilterTransform",
+      "type": "object"
+    },
+    "LicenseVerdict": {
+      "additionalProperties": false,
+      "description": "`licensing.verdict`: the verdict object.\n\nValidation applies the reader's check of a verdict against its codes:\n`verdict`, `commercial_use`, and `share_alike` must follow from the\nreason codes, and each combined code must come with its parts.\n\nAttributes:\n    verdict: `ok`, `ok-with-obligations`, or `blocked`.\n    commercial_use: Whether the set may be used commercially.\n    share_alike: Whether the set carries a share-alike obligation.\n    reason_codes: The codes that hold, sorted, without repeats.",
+      "properties": {
+        "commercial_use": {
+          "$ref": "#/$defs/Permission"
+        },
+        "reason_codes": {
+          "items": {
+            "$ref": "#/$defs/ReasonCode"
+          },
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "share_alike": {
+          "$ref": "#/$defs/Obligation"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "verdict",
+        "commercial_use",
+        "share_alike",
+        "reason_codes"
+      ],
+      "title": "LicenseVerdict",
+      "type": "object"
+    },
+    "Licensing": {
+      "additionalProperties": false,
+      "description": "`licensing`: the license assessment of a lock.\n\nValidation checks everything that the section holds on its own: each\nmember's form, the order of `record_sets`, and the reader's check of the\nverdict. That check holds the verdict to its own codes, and it requires\nthe code `unverified` when a record carries a reserved license ID, in any\nletter case. A reserved ID is unverified under every registry, so without\nthe check a lock could call a set with unverified records `ok`. The\nrules that tie the section to `content` are in `check_record_counts`.\n\nAttributes:\n    registry: The registry that assessed the licenses.\n    record_sets: One element per record set of `content`, sorted by\n        name.\n    verdict: The verdict over every license of the lock.",
+      "properties": {
+        "record_sets": {
+          "items": {
+            "$ref": "#/$defs/RecordSetLicensing"
+          },
+          "title": "Record Sets",
+          "type": "array"
+        },
+        "registry": {
+          "$ref": "#/$defs/RegistryReference"
+        },
+        "verdict": {
+          "$ref": "#/$defs/LicenseVerdict"
+        }
+      },
+      "required": [
+        "registry",
+        "record_sets",
+        "verdict"
+      ],
+      "title": "Licensing",
+      "type": "object"
+    },
+    "LinkedMissing": {
+      "additionalProperties": false,
+      "description": "One compound that a whole heading links and that is not selected.\n\nAttributes:\n    id: The compound ID.\n    reason: `removed` or `not_found`.",
+      "properties": {
+        "id": {
+          "pattern": "^[1-9][0-9]{0,15}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "removed",
+            "not_found"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "LinkedMissing",
+      "type": "object"
+    },
+    "Missing": {
+      "additionalProperties": false,
+      "description": "One ID that was requested or discovered and is not selected.\n\nAttributes:\n    id: The ID, in the source's canonical form.\n    reason: `removed`, `not_found`, `after_pin`, or\n        `outside_window`.",
+      "properties": {
+        "id": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "removed",
+            "not_found",
+            "after_pin",
+            "outside_window"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "Missing",
+      "type": "object"
+    },
+    "Obligation": {
+      "description": "The state of an obligation: `share_alike` or `attribution`.\n\nThe members run from the least restrictive to the most restrictive.",
+      "enum": [
+        "not_required",
+        "unknown",
+        "required"
+      ],
+      "title": "Obligation",
+      "type": "string"
+    },
+    "OtherSource": {
+      "additionalProperties": false,
+      "description": "A source that the lock specification does not define.\n\nIn the JSON Schema its `id` excludes the built-in sources, so that\nthe members of `Source` are exclusive there, as they are here.\n\nAttributes:\n    id: The adapter ID, which is none of the built-in sources.\n    pin: What fixes the source's state.\n    select: What the recipe selects from it.",
+      "properties": {
+        "id": {
+          "not": {
+            "enum": [
+              "chembl",
+              "pubchem",
+              "rcsb"
+            ]
+          },
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "pin": {
+          "$ref": "#/$defs/Pin"
+        },
+        "select": {
+          "$ref": "#/$defs/Select"
+        }
+      },
+      "required": [
+        "id",
+        "pin",
+        "select"
+      ],
+      "title": "OtherSource",
+      "type": "object"
+    },
+    "OtherTransform": {
+      "additionalProperties": false,
+      "description": "Any transform but version 1 of the two derivations.\n\nIts `params` have a closed shape per transform and version, which its\nown specification defines; a reader without it checks them only by the\ngeneral rules of \"Top Level and General Rules\" in the lock specification.\n\nAttributes:\n    id: The transform's dotted name.\n    version: At least 1. It increases whenever the transform can produce\n        a different record for the same input.\n    params: The transform's parameters.\n    seed: The random seed, when the transform uses one; otherwise\n        `None`.\n    tools: The outside programs it ran, sorted by name, then version.\n\nIn the JSON Schema it excludes version 1 of the two derivations, so that\nthe members of `Transform` are exclusive there, as they are here.",
+      "not": {
+        "properties": {
+          "id": {
+            "enum": [
+              "provsnap.license_filter",
+              "provsnap.window"
+            ]
+          },
+          "version": {
+            "const": 1
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ]
+      },
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "params": {
+          "title": "Params",
+          "type": "object"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seed"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/Tool"
+          },
+          "title": "Tools",
+          "type": "array"
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "params",
+        "seed",
+        "tools"
+      ],
+      "title": "OtherTransform",
+      "type": "object"
+    },
+    "PdbMissing": {
+      "additionalProperties": false,
+      "description": "One `rcsb` ID that is not selected.\n\nAttributes:\n    id: The extended PDB ID.\n    reason: Why it is not selected.",
+      "properties": {
+        "id": {
+          "pattern": "^pdb_[0-9a-z]{8}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "removed",
+            "not_found",
+            "after_pin",
+            "outside_window"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "PdbMissing",
+      "type": "object"
+    },
+    "Permission": {
+      "description": "The state of a permission: `redistribution` or `commercial_use`.\n\nThe members run from the least restrictive to the most restrictive.",
+      "enum": [
+        "allowed",
+        "unknown",
+        "forbidden"
+      ],
+      "title": "Permission",
+      "type": "string"
+    },
+    "Pin": {
+      "additionalProperties": false,
+      "description": "What fixes the state of a source.\n\nAttributes:\n    kind: `as_of`, `release`, or `rolling`.\n    as_of: The recipe's as-of date for `kind: as_of`; otherwise\n        `None`.\n    release: The release the source was read at; `None` exactly for\n        `kind: rolling`.",
+      "properties": {
+        "as_of": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "As Of"
+        },
+        "kind": {
+          "enum": [
+            "as_of",
+            "release",
+            "rolling"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "release": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Release"
+        }
+      },
+      "required": [
+        "kind",
+        "as_of",
+        "release"
+      ],
+      "title": "Pin",
+      "type": "object"
+    },
+    "Program": {
+      "additionalProperties": false,
+      "description": "The program that wrote the lock.\n\nAttributes:\n    name: Its name, such as `provsnap`.\n    version: Its version.",
+      "properties": {
+        "name": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "Program",
+      "type": "object"
+    },
+    "PubchemOptions": {
+      "additionalProperties": false,
+      "description": "The `options` of a `pubchem` selection.\n\nAt least one of the three parts is an object.\n\nAttributes:\n    assays: The bioactivity part, or `None`.\n    compounds: The named-compound part, or `None`.\n    headings: The whole-heading part, or `None`.\n    registry: The registry of a label restriction: an object exactly when\n        a heading entry of either part has `labels`.",
+      "properties": {
+        "assays": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssaysPart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "compounds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompoundsPart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "headings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeadingsPart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "registry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LabelRegistry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assays",
+        "compounds",
+        "headings",
+        "registry"
+      ],
+      "title": "PubchemOptions",
+      "type": "object"
+    },
+    "PubchemSelect": {
+      "additionalProperties": false,
+      "description": "The selection of a `pubchem` source.\n\nAttributes:\n    ids: The named compounds, sorted and not empty, or `None` when the\n        selection names none.\n    missing: The named compounds not selected, sorted by ID, and empty\n        when `ids` is `None`.\n    record_sets: The requested record sets, sorted.\n    window: The selection window, which tests the named compounds, or\n        `None`.\n    options: The parts of the selection.",
+      "properties": {
+        "ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[1-9][0-9]{0,15}$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ids"
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/CidMissing"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/PubchemOptions"
+        },
+        "record_sets": {
+          "items": {
+            "enum": [
+              "annotation_compound_links",
+              "annotations",
+              "bioactivities",
+              "bioactivity_compound_links",
+              "bioactivity_summaries",
+              "bioactivity_target_links",
+              "compounds"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Record Sets",
+          "type": "array"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Window"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ids",
+        "missing",
+        "record_sets",
+        "window",
+        "options"
+      ],
+      "title": "PubchemSelect",
+      "type": "object"
+    },
+    "PubchemSource": {
+      "additionalProperties": false,
+      "description": "The `pubchem` source.\n\nAttributes:\n    id: `pubchem`.\n    pin: What fixes the source's state.\n    select: What the recipe selects from it.",
+      "properties": {
+        "id": {
+          "const": "pubchem",
+          "title": "Id",
+          "type": "string"
+        },
+        "pin": {
+          "$ref": "#/$defs/Pin"
+        },
+        "select": {
+          "$ref": "#/$defs/PubchemSelect"
+        }
+      },
+      "required": [
+        "id",
+        "pin",
+        "select"
+      ],
+      "title": "PubchemSource",
+      "type": "object"
+    },
+    "Query": {
+      "additionalProperties": false,
+      "description": "The record of one ChEMBL query in a lock.\n\nAttributes:\n    name: The record set's short name.\n    sql: The query text exactly as the recipe supplied it, not empty.\n    columns: The declared output columns, sorted by name. Each is a field\n        object, and with the three standard fields they form a valid schema\n        description.",
+      "properties": {
+        "columns": {
+          "items": {
+            "additionalProperties": {
+              "type": [
+                "string",
+                "boolean",
+                "null"
+              ]
+            },
+            "required": [
+              "name",
+              "type",
+              "nullable",
+              "hashed",
+              "role"
+            ],
+            "type": "object"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "id_prefix": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Id Prefix",
+          "type": "string"
+        },
+        "key": {
+          "items": {
+            "pattern": "^[a-z_][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Key",
+          "type": "array"
+        },
+        "name": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "public_year": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z_][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Public Year"
+        },
+        "source_column": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z_][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Column"
+        },
+        "sources": {
+          "$ref": "#/$defs/SrcIdFilter"
+        },
+        "sql": {
+          "minLength": 1,
+          "title": "Sql",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id_prefix",
+        "key",
+        "public_year",
+        "source_column",
+        "sources",
+        "name",
+        "sql",
+        "columns"
+      ],
+      "title": "Query",
+      "type": "object"
+    },
+    "RcsbOptions": {
+      "additionalProperties": false,
+      "description": "The `options` of an `rcsb` selection.\n\nAttributes:\n    files: The file kinds, `bcif` or `mmcif`, sorted.",
+      "properties": {
+        "files": {
+          "items": {
+            "enum": [
+              "bcif",
+              "mmcif"
+            ],
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "title": "RcsbOptions",
+      "type": "object"
+    },
+    "RcsbSelect": {
+      "additionalProperties": false,
+      "description": "The selection of an `rcsb` source.\n\nAttributes:\n    ids: The requested extended PDB IDs, sorted and not empty, or\n        `None` when the window discovers the entries.\n    missing: The IDs not selected, sorted by ID.\n    record_sets: The requested record sets, sorted.\n    window: The selection window, or `None`.\n    options: The file kinds, which are not empty exactly when `files`\n        is requested.",
+      "properties": {
+        "ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^pdb_[0-9a-z]{8}$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ids"
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/PdbMissing"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/RcsbOptions"
+        },
+        "record_sets": {
+          "items": {
+            "enum": [
+              "entries",
+              "files",
+              "ligands",
+              "polymer_entities"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Record Sets",
+          "type": "array"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Window"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ids",
+        "missing",
+        "record_sets",
+        "window",
+        "options"
+      ],
+      "title": "RcsbSelect",
+      "type": "object"
+    },
+    "RcsbSource": {
+      "additionalProperties": false,
+      "description": "The `rcsb` source: the RCSB PDB.\n\nAttributes:\n    id: `rcsb`.\n    pin: What fixes the source's state.\n    select: What the recipe selects from it.",
+      "properties": {
+        "id": {
+          "const": "rcsb",
+          "title": "Id",
+          "type": "string"
+        },
+        "pin": {
+          "$ref": "#/$defs/Pin"
+        },
+        "select": {
+          "$ref": "#/$defs/RcsbSelect"
+        }
+      },
+      "required": [
+        "id",
+        "pin",
+        "select"
+      ],
+      "title": "RcsbSource",
+      "type": "object"
+    },
+    "ReasonCode": {
+      "description": "A reason code of the verdict.\n\nThe members are in the order of the table in \"The Verdict\" in the lock\nspecification.",
+      "enum": [
+        "unverified",
+        "redistribution_forbidden",
+        "redistribution_unknown",
+        "share_alike_unknown",
+        "share_alike_conflict",
+        "share_alike_with_non_commercial",
+        "commercial_use_forbidden",
+        "commercial_use_unknown",
+        "share_alike_required",
+        "attribution_required",
+        "attribution_unknown"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    },
+    "RecordSet": {
+      "additionalProperties": false,
+      "description": "One element of `content.record_sets`.\n\nAttributes:\n    name: `<source id>.<short name>`. A record set of `rcsb` or\n        `pubchem` is one that \"Options of the Built-in Sources\" in the\n        lock specification lists.\n    tier: What upstream alone lets a later rebuild prove.\n    records: The number of records, which is the number of leaves of\n        both roots.\n    schema_sha256: The schema hash.\n    root_sha256: The data root.\n    inputs: `listed` when `derived_from` names every input, which is\n        then not empty; `observed` when an input is an observed\n        artifact, and `derived_from` is then empty.\n    derived_from: Typed references to the inputs, sorted by kind, then\n        digest.\n    transform: The transform that produced the record set.\n    recompute: `exact` when the same inputs give the same data root on\n        any machine; `pinned` when an outside tool may not reproduce it\n        bit for bit.\n    excluded: For `provsnap.window`, the counts of input records that\n        were imprecise and undated; otherwise `None`.",
+      "properties": {
+        "derived_from": {
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "title": "Derived From",
+          "type": "array"
+        },
+        "excluded": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowExcluded"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inputs": {
+          "enum": [
+            "listed",
+            "observed"
+          ],
+          "title": "Inputs",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z][a-z0-9_]{0,31}\\.[a-z][a-z0-9_]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "recompute": {
+          "enum": [
+            "exact",
+            "pinned"
+          ],
+          "title": "Recompute",
+          "type": "string"
+        },
+        "records": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Records",
+          "type": "integer"
+        },
+        "root_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Root Sha256",
+          "type": "string"
+        },
+        "schema_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Schema Sha256",
+          "type": "string"
+        },
+        "tier": {
+          "enum": [
+            "exact",
+            "membership",
+            "dated",
+            "forward"
+          ],
+          "title": "Tier",
+          "type": "string"
+        },
+        "transform": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/WindowTransform"
+            },
+            {
+              "$ref": "#/$defs/LicenseFilterTransform"
+            },
+            {
+              "$ref": "#/$defs/OtherTransform"
+            }
+          ],
+          "title": "Transform"
+        }
+      },
+      "required": [
+        "name",
+        "tier",
+        "records",
+        "schema_sha256",
+        "root_sha256",
+        "inputs",
+        "derived_from",
+        "transform",
+        "recompute",
+        "excluded"
+      ],
+      "title": "RecordSet",
+      "type": "object"
+    },
+    "RecordSetLicensing": {
+      "additionalProperties": false,
+      "description": "One element of `licensing.record_sets`.\n\nAttributes:\n    name: The record set's name.\n    license_root_sha256: Its license root.\n    licenses: Each license ID that a record carries, with the number of\n        records that carry it: at least 1.",
+      "properties": {
+        "license_root_sha256": {
+          "title": "License Root Sha256",
+          "type": "string"
+        },
+        "licenses": {
+          "additionalProperties": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,127}$"
+          },
+          "title": "Licenses",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "license_root_sha256",
+        "licenses"
+      ],
+      "title": "RecordSetLicensing",
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "description": "A typed reference to one input of a record set.\n\nAttributes:\n    kind: `artifact` for the `content_sha256` of a pinned artifact,\n        `record_set` for the data root of an input record set, or\n        `license_map` for the license root of an input record set.\n    digest: The digest it names.",
+      "properties": {
+        "digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "artifact",
+            "license_map",
+            "record_set"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "digest"
+      ],
+      "title": "Reference",
+      "type": "object"
+    },
+    "RegistryReference": {
+      "additionalProperties": false,
+      "description": "`licensing.registry`: the registry that assessed the licenses.\n\nAttributes:\n    version: The registry's own version.\n    sha256: The digest string of the registry file's bytes, as the engine\n        loaded them.",
+      "properties": {
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "sha256"
+      ],
+      "title": "RegistryReference",
+      "type": "object"
+    },
+    "Retrieval": {
+      "additionalProperties": false,
+      "description": "When one source was read.\n\nAttributes:\n    source: The source ID.\n    started_at: When reading began, as a timestamp string.\n    finished_at: When it ended, as a timestamp string.\n    upstream_state: A state marker that the adapter observed, such as\n        the PDB's update ID, or `None`.",
+      "properties": {
+        "finished_at": {
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "started_at": {
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "title": "Started At",
+          "type": "string"
+        },
+        "upstream_state": {
+          "anyOf": [
+            {
+              "pattern": "^[\\x20-\\x7e]{1,255}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Upstream State"
+        }
+      },
+      "required": [
+        "source",
+        "started_at",
+        "finished_at",
+        "upstream_state"
+      ],
+      "title": "Retrieval",
+      "type": "object"
+    },
+    "RetrievalManifest": {
+      "additionalProperties": false,
+      "description": "The retrieval manifest of the run: what was retrieved, from where, and when.\n\nAttributes:\n    name: The manifest's filename in the snapshot directory.\n    rows: The number of retrievals it lists.\n    sha256: The digest string of the file's bytes.\n\nThe model checks `name` only as a string. `validate_lock` and `Lock`\ncheck the filename rules, never this model alone.",
+      "properties": {
+        "name": {
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          },
+          "pattern": "^[\\x21-\\x2e\\x30-\\x5b\\x5d-\\x7e]{1,255}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "rows": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "rows",
+        "sha256"
+      ],
+      "title": "RetrievalManifest",
+      "type": "object"
+    },
+    "Select": {
+      "additionalProperties": false,
+      "description": "The selection of a source that the lock specification does not define.\n\nIts `options` follow only the general rules of \"Top Level and General\nRules\" in the lock specification.\n\nAttributes:\n    ids: The requested IDs, sorted and not empty, or `None`.\n    missing: The IDs not selected, sorted by ID.\n    record_sets: The requested record sets, sorted.\n    window: The selection window, or `None`.\n    options: What only the source's adapter understands.",
+      "properties": {
+        "ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[\\x21-\\x7e]{1,255}$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ids"
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/Missing"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "options": {
+          "title": "Options",
+          "type": "object"
+        },
+        "record_sets": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Record Sets",
+          "type": "array"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Window"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ids",
+        "missing",
+        "record_sets",
+        "window",
+        "options"
+      ],
+      "title": "Select",
+      "type": "object"
+    },
+    "SourceFilter": {
+      "additionalProperties": false,
+      "description": "A source filter, as a lock records it.\n\nAttributes:\n    exclude: The values whose records are dropped, sorted, or `None`.\n    include: The values whose records are kept, sorted, or `None`.",
+      "properties": {
+        "exclude": {
+          "anyOf": [
+            {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Include"
+        }
+      },
+      "required": [
+        "exclude",
+        "include"
+      ],
+      "title": "SourceFilter",
+      "type": "object"
+    },
+    "SrcIdFilter": {
+      "additionalProperties": false,
+      "description": "The source filter of a `chembl` query, whose values are `src_id` numbers.\n\nAttributes:\n    exclude: The `src_id` values whose rows are dropped, sorted in byte\n        order, or `None`.\n    include: The `src_id` values whose rows are kept, sorted in byte\n        order, or `None`.",
+      "properties": {
+        "exclude": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^(0|[1-9][0-9]{0,15})$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^(0|[1-9][0-9]{0,15})$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Include"
+        }
+      },
+      "required": [
+        "exclude",
+        "include"
+      ],
+      "title": "SrcIdFilter",
+      "type": "object"
+    },
+    "Tool": {
+      "additionalProperties": false,
+      "description": "An outside program that a transform ran.\n\nAttributes:\n    name: The program's name.\n    version: The program's version.",
+      "properties": {
+        "name": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[\\x21-\\x7e]{1,255}$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "Tool",
+      "type": "object"
+    },
+    "Verdict": {
+      "description": "What may be done with the whole set, as its reason codes decide.\n\nThe members run from the least restrictive to the most restrictive.",
+      "enum": [
+        "ok",
+        "ok-with-obligations",
+        "blocked"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "description": "A selection window on the public date of each unit.\n\nAt least one bound is present, and `since` is earlier than `before`.\n\nAttributes:\n    role: The date role it tests: `date.public`.\n    since: The inclusive lower bound, or `None`.\n    before: The exclusive upper bound, or `None`.\n    closed: Whether the window can gain members later, or `None`.\n    excluded: The candidate units it could not judge.",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Before"
+        },
+        "closed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Closed"
+        },
+        "excluded": {
+          "$ref": "#/$defs/WindowExcluded"
+        },
+        "role": {
+          "const": "date.public",
+          "title": "Role",
+          "type": "string"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Since"
+        }
+      },
+      "required": [
+        "role",
+        "since",
+        "before",
+        "closed",
+        "excluded"
+      ],
+      "title": "Window",
+      "type": "object"
+    },
+    "WindowExcluded": {
+      "additionalProperties": false,
+      "description": "A window's `excluded` object in a lock.\n\nThe units or records that a window could not judge, as a reader\nvalidates them from a lockfile. The counts that a run computes are a\n`dates.Excluded`, from `dates.count_excluded`; a bad count there is a\ndefect, and here it breaks the lock.\n\nAttributes:\n    imprecise: The number whose date interval overlaps the window without\n        fitting inside it.\n    undated: The number with no public date.",
+      "properties": {
+        "imprecise": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Imprecise",
+          "type": "integer"
+        },
+        "undated": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Undated",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "imprecise",
+        "undated"
+      ],
+      "title": "WindowExcluded",
+      "type": "object"
+    },
+    "WindowParams": {
+      "additionalProperties": false,
+      "description": "The `params` of `provsnap.window`, version 1.\n\nThe bounds make a valid window: at least one is present, and `since` is\nearlier than `before`.\n\nAttributes:\n    role: The date role the window tests: `date.public`.\n    since: The inclusive lower bound, or `None`.\n    before: The exclusive upper bound, or `None`.",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Before"
+        },
+        "role": {
+          "const": "date.public",
+          "title": "Role",
+          "type": "string"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Since"
+        }
+      },
+      "required": [
+        "role",
+        "since",
+        "before"
+      ],
+      "title": "WindowParams",
+      "type": "object"
+    },
+    "WindowTransform": {
+      "additionalProperties": false,
+      "description": "Version 1 of `provsnap.window`.\n\nIt keeps the records of its input whose own public date fits the window.\n\nAttributes:\n    id: `provsnap.window`.\n    version: 1.\n    params: The window.\n    seed: `None`: it draws no random value.\n    tools: Empty: it runs no outside program.",
+      "properties": {
+        "id": {
+          "const": "provsnap.window",
+          "title": "Id",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/WindowParams"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "null"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/Tool"
+          },
+          "maxItems": 0,
+          "title": "Tools",
+          "type": "array"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "params",
+        "seed",
+        "tools"
+      ],
+      "title": "WindowTransform",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A whole lock document, lock version 1.\n\nThe model does not check the two IDs, which only the parsed JSON value\ncan give; `provsnap._core.reader.read_lock` checks them before it builds\nthe model. `licensing` is the section model of\n`provsnap._core.licensing`, which checks its own rules, the check of the\nverdict against its own reason codes included; the lock checks it against\n`content`.\n\nAttributes:\n    lock_version: 1.\n    snapshot_id: The digest of `content`.\n    licensing_id: The digest of `licensing`.\n    content: Everything that defines the dataset.\n    licensing: The license assessment of the dataset.\n    context: What differs between rebuilds.",
+  "properties": {
+    "content": {
+      "$ref": "#/$defs/Content"
+    },
+    "context": {
+      "$ref": "#/$defs/Context"
+    },
+    "licensing": {
+      "$ref": "#/$defs/Licensing"
+    },
+    "licensing_id": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Licensing Id",
+      "type": "string"
+    },
+    "lock_version": {
+      "const": 1,
+      "title": "Lock Version",
+      "type": "integer"
+    },
+    "snapshot_id": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Snapshot Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "lock_version",
+    "snapshot_id",
+    "licensing_id",
+    "content",
+    "licensing",
+    "context"
+  ],
+  "title": "Lock",
+  "type": "object"
+}

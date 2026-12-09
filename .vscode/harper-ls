@@ -1,0 +1,7 @@
+#!/bin/sh
+# Starts Harper's language server for the editor through the proxy that
+# `pixi run grammar` uses, so the two show the same lints (ADR 0050). An editor
+# started from a desktop menu may not have pixi on its PATH.
+CDPATH= cd -- "$(dirname -- "$0")/.." >/dev/null || exit 1
+pixi=$(command -v pixi || echo "$HOME/.pixi/bin/pixi")
+exec "$pixi" run --locked harper-server

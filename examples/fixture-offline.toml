@@ -1,0 +1,10 @@
+name = "fixture-offline-demo"
+version = "1"
+
+[[source]]
+id = "fixture"
+release = "2026.1"
+
+[source.select]
+ids = ["a001", "a002"]
+record_sets = ["items", "notes"]

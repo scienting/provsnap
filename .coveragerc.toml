@@ -1,0 +1,8 @@
+[run]
+branch = true
+source_pkgs = ["provsnap"]
+
+[report]
+fail_under = 90
+precision = 2
+show_missing = true

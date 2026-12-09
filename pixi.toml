@@ -1,0 +1,305 @@
+[workspace]
+name = "provsnap"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-64", "osx-arm64"]
+requires-pixi = ">=0.85.0"
+
+[dependencies]
+anyio = ">=4.16,<5"
+httpx2 = ">=2.16.2,<3"
+pydantic = ">=2.14.4,<3"
+pyarrow = ">=26"
+rfc8785 = ">=0.1.4,<0.2"
+truststore = ">=0.10.5"
+typer = ">=0.29.3,<0.30"
+
+[pypi-dependencies]
+provsnap = { path = ".", editable = true }
+
+[feature.py312.dependencies]
+python = "3.12.*"
+
+[feature.py313.dependencies]
+python = "3.13.*"
+
+[feature.py314.dependencies]
+python = "3.14.*"
+
+[feature.py315.dependencies]
+python = "3.15.*"
+
+[feature.min.dependencies]
+anyio = "==4.16.0"
+httpx2 = "==2.16.2"
+pydantic = "==2.14.4"
+pyarrow = "==26.0.0"
+rfc8785 = "==0.1.4"
+truststore = "==0.10.5"
+typer = "==0.29.3"
+
+# Tools whose upgrades must be deliberate are pinned with `==`, because a pin
+# held only in `pixi.lock` moves with every `pixi update`.
+[feature.test.dependencies]
+pytest = "==9.2.0"
+# Hypothesis releases almost daily, so only `pixi.lock` pins it.
+hypothesis = ">=6.170.22"
+coverage = "==7.17.5"
+pytest-cov = "==7.1.0"
+pytest-benchmark = "==5.3.1"
+packaging = ">=26"
+markdown-it-py = "==4.3.0"
+trio = ">=0.35.0"
+
+[feature.lint.dependencies]
+ruff = "==0.17.6"
+ty = "==0.0.112"
+# The `reuse` tool is GPL-3.0-or-later, so it stays a development tool: provsnap
+# never imports, depends on, or distributes it.
+reuse = "==6.3.0"
+pre-commit = "==4.7.0"
+
+[feature.docs.dependencies]
+zensical = "==0.1.3"
+mkdocstrings = "==1.0.8"
+mkdocstrings-python = "==2.0.11"
+markdown-it-py = "==4.3.0"
+
+# The dependencies of `mutmut`, at its own floors, come from conda-forge.
+# `mutmut` itself comes from PyPI, because the conda-forge build (3.8.0) crashes
+# with pytest 9.2.
+[feature.mutation.dependencies]
+click = ">=8.4.2"
+libcst = ">=1.9.0"
+setproctitle = ">=1.3.7"
+textual = ">=1.0.0"
+
+[feature.mutation.pypi-dependencies]
+mutmut = "==3.8.1"
+
+# The range of the `croissant` extra must match `[project.optional-dependencies]`
+# in `pyproject.toml`.
+[feature.croissant.dependencies]
+mlcroissant = ">=1.1.1,<1.2"
+
+[feature.audit.dependencies]
+pip-audit = "==2.10.1"
+# The conda-forge pip-audit recipe omits this dependency of its HTTP cache.
+filelock = "*"
+zizmor = "==1.33.1"
+
+# A range is enough: the frontend only drives the backend pinned in
+# `[build-system]`.
+[feature.build.dependencies]
+python-build = ">=1.6.1,<2"
+
+[environments]
+default = { features = ["py314", "test", "lint"], solve-group = "py314" }
+lint = { features = ["py314", "test", "lint"], solve-group = "py314" }
+py312 = { features = ["py312", "test"], solve-group = "py312" }
+py313 = { features = ["py313", "test"], solve-group = "py313" }
+py314 = { features = ["py314", "test"], solve-group = "py314" }
+py315 = { features = ["py315", "test"], solve-group = "py315" }
+py312-min = { features = ["py312", "test", "min"], solve-group = "py312-min" }
+mutation = { features = ["py314", "test", "mutation"], solve-group = "py314" }
+croissant = { features = ["py314", "test", "croissant"], solve-group = "py314" }
+# Tool-only environments never import provsnap, so they leave out the default
+# feature and stay outside the solve groups, where their dependencies could move
+# the versions under test.
+audit = { features = ["py314", "audit"], no-default-feature = true }
+docs = { features = ["py314", "docs"], no-default-feature = true }
+build = { features = ["py314", "build"], no-default-feature = true }
+
+# Tasks -------------------------------------------------------------------------
+
+[tasks]
+_passed = { cmd = "echo 'passed: {{ step }}'", args = ["step"], description = "Print one summary line for a gate that passed" }
+_installed = { cmd = "echo installed: $PIXI_ENVIRONMENT_NAME", description = "Make sure an environment is installed" }
+# Never add `--hook-type pre-push`: a clone may guard main with its own pre-push
+# hook that refuses every push to it, and the one from pre-commit would displace
+# it. Run this from the primary checkout, never from a linked worktree, because
+# pre-commit records an absolute interpreter path in the hooks directory, which
+# every worktree of the clone shares.
+install-hooks = { cmd = "pre-commit install --hook-type pre-commit --hook-type pre-merge-commit", description = "Install the git pre-commit and pre-merge-commit hooks, which run fmt-check, lint, and reuse and refuse commits and merge commits on main" }
+
+[tasks.test-all]
+description = "Run the tests in py312, py313, py314, py315, and py312-min"
+depends-on = [
+  { task = "test", environment = "py312" },
+  { task = "test", environment = "py313" },
+  { task = "test", environment = "py314" },
+  { task = "test", environment = "py315" },
+  { task = "test", environment = "py312-min" },
+]
+
+[tasks._golden-clean]
+description = "Remove the golden results of an earlier run"
+cmd = "rm -rf build/golden"
+
+[tasks._golden-build]
+description = "Build the golden lock in one environment and write its content and IDs"
+cmd = "python -I tests/golden/builder.py --out build/golden/$PIXI_ENVIRONMENT_NAME.json"
+
+[tasks.golden-ids]
+description = "Build the golden lock in py312, py313, py314, py315, and py312-min, and fail unless all give the same content and the committed IDs"
+depends-on = [
+  "_golden-clean",
+  { task = "_golden-build", environment = "py312" },
+  { task = "_golden-build", environment = "py313" },
+  { task = "_golden-build", environment = "py314" },
+  { task = "_golden-build", environment = "py315" },
+  { task = "_golden-build", environment = "py312-min" },
+]
+cmd = "python -I tests/golden/builder.py --compare build/golden py312 py313 py314 py315 py312-min"
+
+[tasks._smoke]
+description = "Install one built artifact into a clean virtual environment and import it"
+args = ["kind", "artifact"]
+cmd = """
+python -m venv --clear build/smoke/$PIXI_ENVIRONMENT_NAME-{{ kind }} &&
+build/smoke/$PIXI_ENVIRONMENT_NAME-{{ kind }}/bin/python -m pip install --quiet --disable-pip-version-check {{ artifact }} &&
+build/smoke/$PIXI_ENVIRONMENT_NAME-{{ kind }}/bin/python -I -c 'import sys, importlib.resources, provsnap; assert provsnap.__file__.startswith(sys.prefix), provsnap.__file__; assert importlib.resources.files("provsnap").joinpath("py.typed").is_file(), "py.typed is missing"; assert provsnap.__version__ != "0.0", "the version is the no-git fallback"; print(provsnap.__version__, provsnap.__file__)'
+"""
+
+[tasks.smoke-install]
+description = "Build fresh, then install the wheel and the sdist into clean Python 3.12 and 3.15 virtual environments and import them"
+depends-on = [
+  { task = "build", environment = "build" },
+  { task = "_smoke", environment = "py312", args = ["wheel", "dist/*.whl"] },
+  { task = "_smoke", environment = "py312", args = ["sdist", "dist/*.tar.gz"] },
+  { task = "_smoke", environment = "py315", args = ["wheel", "dist/*.whl"] },
+  { task = "_smoke", environment = "py315", args = ["sdist", "dist/*.tar.gz"] },
+]
+
+[tasks.check]
+description = "Run every gate in a fixed order, stop at the first failure, and print a line for each gate that passes"
+depends-on = [
+  "fmt-check", { task = "_passed", args = ["fmt-check"] },
+  "lint", { task = "_passed", args = ["lint"] },
+  "typecheck", { task = "_passed", args = ["typecheck"] },
+  "reuse", { task = "_passed", args = ["reuse"] },
+  "grammar", { task = "_passed", args = ["grammar"] },
+  "test-all", { task = "_passed", args = ["test-all"] },
+  { task = "croissant-test", environment = "croissant" }, { task = "_passed", args = ["croissant-test"] },
+  "golden-ids", { task = "_passed", args = ["golden-ids"] },
+  { task = "cov", environment = "py312" }, { task = "_passed", args = ["cov (py312)"] },
+  { task = "doctest", environment = "py312" }, { task = "_passed", args = ["doctest (py312)"] },
+  { task = "zizmor", environment = "audit" }, { task = "_passed", args = ["zizmor"] },
+  { task = "docs", environment = "docs" }, { task = "_passed", args = ["docs"] },
+  { task = "audit", environment = "audit" }, { task = "_passed", args = ["audit"] },
+  { task = "build", environment = "build" }, { task = "_passed", args = ["build"] },
+  "smoke-install", { task = "_passed", args = ["smoke-install"] },
+]
+cmd = "echo 'check: every gate passed'"
+
+[tasks.check-fast]
+description = "Run the fast inner gate on Python 3.14: formatting, lint, typecheck, reuse, grammar, tests, and docs"
+depends-on = [
+  "fmt-check", { task = "_passed", args = ["fmt-check"] },
+  "lint", { task = "_passed", args = ["lint"] },
+  "typecheck", { task = "_passed", args = ["typecheck"] },
+  "reuse", { task = "_passed", args = ["reuse"] },
+  "grammar", { task = "_passed", args = ["grammar"] },
+  { task = "test", environment = "py314" }, { task = "_passed", args = ["test (py314)"] },
+  { task = "docs", environment = "docs" }, { task = "_passed", args = ["docs"] },
+]
+cmd = "echo 'check-fast: every gate passed'"
+
+[feature.lint.tasks]
+fmt-check = { cmd = "ruff format --check", description = "Check formatting with the Ruff formatter" }
+lint = { cmd = "ruff check", description = "Lint with Ruff" }
+typecheck = { cmd = "ty check", description = "Type-check with ty" }
+reuse = { cmd = "reuse lint", description = "Check license and copyright information for every file" }
+grammar = { cmd = "python -m _guards.grammar", env = { PYTHONPATH = "tests" }, description = "Check the grammar and spelling of every tracked Markdown, Python, and TOML file with Harper" }
+harper-server = { cmd = "python -m _guards.harper_proxy", env = { PYTHONPATH = "tests" }, description = "Run Harper's language server for the editor, through the proxy that the grammar gate uses" }
+harper-update = { cmd = "python -m _guards.harper_release", env = { PYTHONPATH = "tests" }, description = "Pin the latest release of Harper's language server, or the version given, for the editor and the grammar gate" }
+prose-fmt = { cmd = "python -m _guards.prose", env = { PYTHONPATH = "tests" }, description = "Put one sentence on each line of every tracked Markdown file, in place, and report any line it cannot fix" }
+
+# A task's `env` overrides the caller's shell, so `test` and `cov` always run with
+# the gate's derandomized Hypothesis profile, and the three tasks that `check`
+# reaches, `test`, `cov`, and `doctest`, with `PROVSNAP_CHECK=1`. Every task that
+# runs the tests, `live` and `mutation` included, starts pytest or `mutmut`
+# through `tests/_guards/hash_seed.py`, which exports the caller's
+# `PYTHONHASHSEED`, or else a new random one, before Python starts and prints it,
+# so that setting it again repeats the run.
+[feature.test.tasks]
+test = { cmd = "python -I tests/_guards/hash_seed.py pytest", env = { PROVSNAP_HYPOTHESIS_PROFILE = "check", PROVSNAP_CHECK = "1" }, description = "Run the tests in one environment: py314 unless -e selects another" }
+# The arguments that follow a task's name are appended to the end of its
+# command, so `cov` runs its two commands through `sh -c`, which takes those
+# arguments as its positional parameters, and `"$@"` hands them to pytest;
+# `cov` is the shell's `$0`. The parentheses are required, because a shell
+# groups `&&` and `||` from the left.
+cov = { cmd = "sh -c 'python -I tests/_guards/hash_seed.py pytest --cov --cov-report=term-missing \"$@\" && (test ! -d src/provsnap/_core || coverage report --include=\"src/provsnap/_core/*\" --fail-under=95)' cov", default-environment = "py312", env = { PROVSNAP_HYPOTHESIS_PROFILE = "check", PROVSNAP_CHECK = "1" }, description = "Run the tests on Python 3.12 and enforce the 90% package and 95% pure-core branch-coverage floors" }
+doctest = { cmd = "python -I tests/_guards/hash_seed.py pytest --doctest-modules src/provsnap", default-environment = "py312", env = { PROVSNAP_CHECK = "1" }, description = "Run the examples in docstrings on Python 3.12" }
+# The live suite reaches the real providers, so it never runs in the gate.
+live = { cmd = "python -I tests/_guards/hash_seed.py pytest tests/live", env = { PROVSNAP_LIVE = "1" }, description = "Run the live suite in tests/live against the real providers, outside the gate" }
+
+[feature.croissant.tasks]
+croissant-test = { cmd = "python -I tests/_guards/hash_seed.py pytest tests/croissant", default-environment = "croissant", env = { PROVSNAP_HYPOTHESIS_PROFILE = "check", PROVSNAP_CHECK = "1" }, description = "Validate exported Croissant 1.1 metadata with mlcroissant" }
+
+[feature.docs.tasks]
+docs = { cmd = "zensical build --strict --clean && python -m _guards.rendering", env = { PYTHONPATH = "tests" }, description = "Build the HTML docs into build/docs, failing on any warning, and check that each page has the structure that GitHub gives it" }
+
+[feature.audit.tasks]
+zizmor = { cmd = "zizmor .github/workflows/", description = "Audit the GitHub Actions workflows" }
+
+# Only the Python distributions installed on this platform are audited: `linux-64`
+# where the gate runs, not the `osx` entries in `pixi.lock` or the native libraries
+# from conda-forge.
+#
+# `pip-audit` exits 0 on a path that does not exist and on a skipped package. So
+# the task checks the path first and judges the JSON report of `pip-audit` itself:
+# any known vulnerability, or any skip other than the editable provsnap, fails the
+# run. The nonzero exit of `pip-audit` is accepted only if it still wrote the
+# report.
+[feature.audit.tasks._audit]
+description = "Audit the installed Python distributions of one environment"
+args = ["env", "python"]
+cmd = """
+test -d .pixi/envs/{{ env }}/lib/python{{ python }}/site-packages ||
+(echo 'The {{ env }} environment is not at .pixi/envs/{{ env }}.' && exit 1) &&
+rm -f build/audit/{{ env }}.json && mkdir -p build/audit &&
+(pip-audit --skip-editable --progress-spinner off --format json --output build/audit/{{ env }}.json --path .pixi/envs/{{ env }}/lib/python{{ python }}/site-packages || test -f build/audit/{{ env }}.json) &&
+python -I -c '
+import json
+import sys
+
+path, env = sys.argv[1:]
+with open(path, encoding="utf-8") as report:
+    deps = json.load(report)["dependencies"]
+vulns = [
+    " ".join((dep["name"], dep["version"], vuln["id"]))
+    for dep in deps
+    for vuln in dep.get("vulns", [])
+]
+skips = [
+    dep["name"] + ": " + dep["skip_reason"]
+    for dep in deps
+    if "skip_reason" in dep and dep["name"] != "provsnap"
+]
+audited = sum("skip_reason" not in dep for dep in deps)
+print(f"{env}: {audited} distributions audited, {len(vulns)} known vulnerabilities, {len(skips)} unexpected skips")
+for line in vulns + skips:
+    print("  " + line)
+sys.exit(1 if vulns or skips else 0)
+' build/audit/{{ env }}.json {{ env }}
+"""
+
+[feature.audit.tasks.audit]
+description = "Audit the installed Python distributions of the default environment, every test environment, and the croissant extra"
+depends-on = [
+  { task = "_installed", environment = "default" }, { task = "_audit", args = ["default", "3.14"] },
+  { task = "_installed", environment = "py312" }, { task = "_audit", args = ["py312", "3.12"] },
+  { task = "_installed", environment = "py313" }, { task = "_audit", args = ["py313", "3.13"] },
+  { task = "_installed", environment = "py314" }, { task = "_audit", args = ["py314", "3.14"] },
+  { task = "_installed", environment = "py315" }, { task = "_audit", args = ["py315", "3.15"] },
+  { task = "_installed", environment = "py312-min" }, { task = "_audit", args = ["py312-min", "3.12"] },
+  { task = "_installed", environment = "croissant" }, { task = "_audit", args = ["croissant", "3.14"] },
+]
+
+[feature.build.tasks]
+build = { cmd = "rm -rf dist && python -m build --outdir dist", description = "Build a fresh sdist, then a wheel from that sdist, into dist/" }
+
+[feature.mutation.tasks]
+# `mutmut` runs pytest in its own process and in processes forked from it, which
+# keep the hash seed that the launcher exported before `mutmut` started.
+mutation = { cmd = "python -I tests/_guards/hash_seed.py mutmut run && mutmut export-cicd-stats", env = { PROVSNAP_HYPOTHESIS_PROFILE = "mutation" }, description = "Run mutation testing on the pure core and export the statistics" }

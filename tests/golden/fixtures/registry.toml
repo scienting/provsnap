@@ -1,0 +1,128 @@
+# The golden license registry, in provsnap's registry format. Its license
+# facts are test inputs, not statements about real licenses, and its source
+# names and statement URLs are synthetic.
+
+version = "golden-1"
+share_alike_compatible = []
+
+[licenses."CC0-1.0"]
+redistribution = "allowed"
+commercial_use = "allowed"
+share_alike = "not_required"
+attribution = "not_required"
+
+[licenses."CC-BY-4.0"]
+redistribution = "allowed"
+commercial_use = "allowed"
+share_alike = "not_required"
+attribution = "required"
+
+[licenses."CC-BY-SA-3.0"]
+redistribution = "allowed"
+commercial_use = "allowed"
+share_alike = "required"
+attribution = "required"
+
+[licenses."LicenseRef-NCBI-public-domain"]
+redistribution = "allowed"
+commercial_use = "allowed"
+share_alike = "not_required"
+attribution = "not_required"
+
+[record_sets."rcsb.entries"]
+columns = []
+
+[record_sets."rcsb.files"]
+columns = []
+
+[record_sets."rcsb.ligands"]
+columns = []
+
+[record_sets."rcsb.polymer_entities"]
+columns = []
+
+[record_sets."pubchem.compounds"]
+columns = []
+
+[record_sets."pubchem.annotations"]
+columns = ["license_note", "source_name"]
+
+[record_sets."pubchem.annotation_compound_links"]
+columns = []
+
+[record_sets."pubchem.bioactivities"]
+columns = []
+
+[record_sets."chembl.egfr_activities"]
+columns = []
+
+[rules."rcsb.entries.all"]
+record_set = "rcsb.entries"
+match = {}
+license = "CC0-1.0"
+statement_url = "https://example.org/synthetic/rcsb-terms"
+checked_on = 2026-11-28
+
+[rules."rcsb.files.all"]
+record_set = "rcsb.files"
+match = {}
+license = "CC0-1.0"
+statement_url = "https://example.org/synthetic/rcsb-terms"
+checked_on = 2026-11-28
+
+[rules."rcsb.ligands.all"]
+record_set = "rcsb.ligands"
+match = {}
+license = "CC0-1.0"
+statement_url = "https://example.org/synthetic/rcsb-terms"
+checked_on = 2026-11-28
+
+[rules."rcsb.polymer-entities.all"]
+record_set = "rcsb.polymer_entities"
+match = {}
+license = "CC0-1.0"
+statement_url = "https://example.org/synthetic/rcsb-terms"
+checked_on = 2026-11-28
+
+[rules."pubchem.compounds.all"]
+record_set = "pubchem.compounds"
+match = {}
+license = "LicenseRef-NCBI-public-domain"
+statement_url = "https://example.org/synthetic/ncbi-terms"
+checked_on = 2026-11-28
+
+[rules."pubchem.annotations.source-a"]
+record_set = "pubchem.annotations"
+match = { license_note = "CC-BY-4.0", source_name = "synthetic-a" }
+license = "CC-BY-4.0"
+statement_url = "https://example.org/synthetic/source-a"
+checked_on = 2026-11-28
+
+[rules."pubchem.annotations.source-b"]
+record_set = "pubchem.annotations"
+match = { source_name = "synthetic-b" }
+null = ["license_note"]
+license = "CC0-1.0"
+statement_url = "https://example.org/synthetic/source-b"
+checked_on = 2026-11-28
+
+[rules."pubchem.annotation-compound-links.all"]
+record_set = "pubchem.annotation_compound_links"
+match = {}
+license = "LicenseRef-NCBI-public-domain"
+statement_url = "https://example.org/synthetic/ncbi-terms"
+checked_on = 2026-11-28
+
+[rules."pubchem.bioactivities.all"]
+record_set = "pubchem.bioactivities"
+match = {}
+license = "LicenseRef-NCBI-public-domain"
+statement_url = "https://example.org/synthetic/ncbi-terms"
+checked_on = 2026-11-28
+
+[rules."chembl.egfr-activities.all"]
+record_set = "chembl.egfr_activities"
+match = {}
+license = "CC-BY-SA-3.0"
+statement_url = "https://example.org/synthetic/chembl-terms"
+checked_on = 2026-11-28

@@ -1,0 +1,14 @@
+{"fields": [
+  {"name": "_id", "type": "string", "nullable": false, "hashed": true, "role": "key"},
+  {"name": "_public_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.public",
+   "basis": "initial release date of the entry", "bound": "exact", "accession": false},
+  {"name": "_public_precision", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "entry_id", "type": "string", "nullable": false, "hashed": true, "role": "ref", "ref_to": "rcsb.entries"},
+  {"name": "entity_id", "type": "int", "nullable": false, "hashed": true, "role": null},
+  {"name": "sequence", "type": "string", "nullable": false, "hashed": true, "role": "sequence.polymer"},
+  {"name": "sequence_sha256", "type": "string", "nullable": false, "hashed": true, "role": "sequence.digest",
+   "digest_of": "sequence", "molecule_type_column": "molecule_type"},
+  {"name": "length", "type": "int", "nullable": false, "hashed": false, "role": null},
+  {"name": "molecule_type", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "taxon_ids", "type": "list<int>", "nullable": true, "hashed": true, "role": "taxon"}
+]}

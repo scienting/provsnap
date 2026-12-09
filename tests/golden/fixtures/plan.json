@@ -1,0 +1,57 @@
+{
+  "units": {"pubchem": "compounds", "rcsb": "entries"},
+  "record_sets": {
+    "chembl.egfr_activities": {
+      "tier": "exact", "inputs": "listed", "artifacts": ["chembl_37_sqlite.tar.gz"],
+      "transform": "chembl.sqlite.query"
+    },
+    "pubchem.annotation_compound_links": {
+      "tier": "forward", "inputs": "observed", "artifacts": [],
+      "transform": "pubchem.pugview.links"
+    },
+    "pubchem.annotations": {
+      "tier": "forward", "inputs": "observed", "artifacts": [],
+      "transform": "pubchem.pugview.normalize", "payloads": ["payload"]
+    },
+    "pubchem.bioactivities": {
+      "tier": "exact", "inputs": "observed", "artifacts": [],
+      "transform": "pubchem.pugrest.assay_rows"
+    },
+    "pubchem.compounds": {
+      "tier": "forward", "inputs": "observed", "artifacts": [],
+      "transform": "pubchem.pugrest.normalize"
+    },
+    "rcsb.entries": {
+      "tier": "forward", "inputs": "observed", "artifacts": [],
+      "transform": "rcsb.graphql.normalize"
+    },
+    "rcsb.files": {
+      "tier": "membership", "inputs": "observed", "artifacts": [],
+      "transform": "rcsb.files.describe", "described_files": "file_name"
+    },
+    "rcsb.ligands": {
+      "tier": "forward", "inputs": "observed", "artifacts": [],
+      "transform": "rcsb.graphql.normalize"
+    },
+    "rcsb.polymer_entities": {
+      "tier": "forward", "inputs": "observed", "artifacts": [],
+      "transform": "rcsb.graphql.normalize"
+    }
+  },
+  "context": {
+    "created_at": "2026-11-28T00:00:00Z",
+    "tool": {"name": "provsnap", "version": "0.1.0"},
+    "adapters": [
+      {"id": "chembl", "distribution": "provsnap", "version": "0.1.0"},
+      {"id": "pubchem", "distribution": "provsnap", "version": "0.1.0"},
+      {"id": "rcsb", "distribution": "provsnap", "version": "0.1.0"}
+    ],
+    "environment": {"python": "3.12.0", "pyarrow": "26.0.0", "sqlite": "3.54.1", "platform": "linux-64"},
+    "retrieval_manifest": {"name": "retrievals.parquet", "rows": 9, "sha256": "sha256:abababababababababababababababababababababababababababababababab"},
+    "retrievals": [
+      {"source": "chembl", "started_at": "2026-11-28T00:00:00Z", "finished_at": "2026-11-28T00:00:01Z", "upstream_state": null},
+      {"source": "pubchem", "started_at": "2026-11-28T00:00:01Z", "finished_at": "2026-11-28T00:00:02Z", "upstream_state": null},
+      {"source": "rcsb", "started_at": "2026-11-28T00:00:02Z", "finished_at": "2026-11-28T00:00:03Z", "upstream_state": "2026_47"}
+    ]
+  }
+}

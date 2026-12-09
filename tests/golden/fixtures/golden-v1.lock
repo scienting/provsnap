@@ -1,0 +1,579 @@
+{
+  "lock_version": 1,
+  "snapshot_id": "sha256:a81781cdd3a41cdf434494eb3c714c2ed6a4a18b9a7afa4e5d3a7200586884ef",
+  "licensing_id": "sha256:d0b72f1eb73bc9b46cce485c94855de7c7bcf0f3c9645711a86297af2a222e4c",
+  "content": {
+    "name": "golden-m1",
+    "version": "0.1.0",
+    "parents": [],
+    "sources": [
+      {
+        "id": "chembl",
+        "pin": {
+          "kind": "release",
+          "as_of": null,
+          "release": "37"
+        },
+        "select": {
+          "ids": null,
+          "missing": [],
+          "record_sets": [
+            "egfr_activities"
+          ],
+          "window": {
+            "role": "date.public",
+            "since": null,
+            "before": "2021-10-01",
+            "closed": null,
+            "excluded": {
+              "imprecise": 0,
+              "undated": 1
+            }
+          },
+          "options": {
+            "queries": [
+              {
+                "name": "egfr_activities",
+                "sql": "-- A synthetic query for the provsnap golden fixtures; the comment holds one non-ASCII character: µ\nSELECT a.activity_id, a.standard_relation, a.standard_value, d.year\nFROM activities a JOIN docs d USING (doc_id)\nWHERE a.tid = 9\nORDER BY a.activity_id\n",
+                "id_prefix": "chembl.activity",
+                "key": [
+                  "activity_id"
+                ],
+                "public_year": "year",
+                "source_column": "src_id",
+                "sources": {
+                  "exclude": [
+                    "37",
+                    "38"
+                  ],
+                  "include": null
+                },
+                "columns": [
+                  {
+                    "nullable": false,
+                    "hashed": true,
+                    "role": null,
+                    "name": "activity_id",
+                    "type": "int"
+                  },
+                  {
+                    "nullable": true,
+                    "hashed": true,
+                    "role": null,
+                    "name": "src_id",
+                    "type": "int"
+                  },
+                  {
+                    "nullable": true,
+                    "hashed": true,
+                    "role": null,
+                    "name": "standard_relation",
+                    "type": "string"
+                  },
+                  {
+                    "nullable": true,
+                    "hashed": true,
+                    "role": null,
+                    "name": "standard_value",
+                    "type": "float64"
+                  },
+                  {
+                    "nullable": true,
+                    "hashed": true,
+                    "role": null,
+                    "name": "year",
+                    "type": "int"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "pubchem",
+        "pin": {
+          "kind": "rolling",
+          "as_of": null,
+          "release": null
+        },
+        "select": {
+          "ids": [
+            "9000000000000001",
+            "9000000000000007",
+            "900000000000010",
+            "9007199254740991"
+          ],
+          "missing": [
+            {
+              "id": "9007199254740991",
+              "reason": "not_found"
+            }
+          ],
+          "record_sets": [
+            "annotation_compound_links",
+            "annotations",
+            "bioactivities",
+            "compounds"
+          ],
+          "window": null,
+          "options": {
+            "assays": {
+              "entries": [
+                {
+                  "aid": "9000000000000101",
+                  "version": 1,
+                  "revision": 2
+                },
+                {
+                  "aid": "9000000000000103",
+                  "version": 2,
+                  "revision": 1
+                }
+              ],
+              "sources": {
+                "exclude": [
+                  "synthetic-depositor-c"
+                ],
+                "include": null
+              },
+              "missing": [
+                {
+                  "id": "9000000000000102",
+                  "reason": "excluded_source"
+                },
+                {
+                  "id": "9000000000000104",
+                  "reason": "removed"
+                },
+                {
+                  "id": "9000000000000105",
+                  "reason": "not_found"
+                }
+              ]
+            },
+            "compounds": {
+              "all_headings": false,
+              "headings": [
+                {
+                  "heading": "Uses",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": null
+                }
+              ]
+            },
+            "headings": {
+              "entries": [
+                {
+                  "heading": "Solubility",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": [
+                    "CC0-1.0"
+                  ]
+                },
+                {
+                  "heading": "Toxicity",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "include": [
+                      "synthetic-a"
+                    ],
+                    "exclude": null
+                  },
+                  "labels": null
+                }
+              ],
+              "linked_compounds": true,
+              "missing": [
+                {
+                  "id": "9000000000000019",
+                  "reason": "removed"
+                },
+                {
+                  "id": "9007199254740991",
+                  "reason": "not_found"
+                }
+              ]
+            },
+            "registry": {
+              "version": "golden-1",
+              "sha256": "sha256:d37539a370b98b9d1b9b3dd5d9f7758f2046accf92fbb6b78d26c98fa872f972"
+            }
+          }
+        }
+      },
+      {
+        "id": "rcsb",
+        "pin": {
+          "kind": "as_of",
+          "as_of": "2026-11-25",
+          "release": "2026_47"
+        },
+        "select": {
+          "ids": [
+            "pdb_10000004",
+            "pdb_10000005",
+            "pdb_1abc0001",
+            "pdb_1def0002",
+            "pdb_1ghi0003"
+          ],
+          "missing": [
+            {
+              "id": "pdb_10000004",
+              "reason": "outside_window"
+            },
+            {
+              "id": "pdb_10000005",
+              "reason": "removed"
+            },
+            {
+              "id": "pdb_1ghi0003",
+              "reason": "outside_window"
+            }
+          ],
+          "record_sets": [
+            "entries",
+            "files",
+            "ligands",
+            "polymer_entities"
+          ],
+          "window": {
+            "role": "date.public",
+            "since": "2019-01-01",
+            "before": "2021-10-01",
+            "closed": true,
+            "excluded": {
+              "imprecise": 1,
+              "undated": 0
+            }
+          },
+          "options": {
+            "files": [
+              "mmcif"
+            ]
+          }
+        }
+      }
+    ],
+    "artifacts": [
+      {
+        "source": "chembl",
+        "name": "chembl_37_sqlite.tar.gz",
+        "content_sha256": "sha256:feb1814f9822426f768490b2ffc9e799096d0cec49279756f5229e01cc40e218"
+      }
+    ],
+    "record_sets": [
+      {
+        "name": "chembl.egfr_activities",
+        "tier": "exact",
+        "records": 2,
+        "schema_sha256": "sha256:0addd9061a923c9c8f38d364b117edd29a62e28416e6337677b0661253314e87",
+        "root_sha256": "sha256:85ed85d72b9e5477bcee330f1ba083f09dd02978b0d77bd7f5305f881286fd92",
+        "inputs": "listed",
+        "derived_from": [
+          {
+            "kind": "artifact",
+            "digest": "sha256:feb1814f9822426f768490b2ffc9e799096d0cec49279756f5229e01cc40e218"
+          }
+        ],
+        "transform": {
+          "id": "chembl.sqlite.query",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.annotation_compound_links",
+        "tier": "forward",
+        "records": 5,
+        "schema_sha256": "sha256:211bc4ef0a80460c768fc9496bea97274862a006a9fccc4374f2dd4bae7b36fc",
+        "root_sha256": "sha256:fab2d18befe230e499f8cfbb068d721e83728f471484a4204357dfee90fdaa79",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.pugview.links",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.annotations",
+        "tier": "forward",
+        "records": 4,
+        "schema_sha256": "sha256:15cd71a4c29692c8f0a53d83e580f16d61de32d409162ffc6b8701d269c2b386",
+        "root_sha256": "sha256:b1926a91e131d476283ae31c7ce8a00ebd78432d958c0daf90c7ca08de2dd4ee",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.pugview.normalize",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.bioactivities",
+        "tier": "exact",
+        "records": 3,
+        "schema_sha256": "sha256:0f54967620940082431de31c2fde80da86deb74f2af61fb95ec201fc779062b6",
+        "root_sha256": "sha256:061dd39b541264ba5545c487a79dd706d2cd81453ccf24b751642ef9eefdb856",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.pugrest.assay_rows",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.compounds",
+        "tier": "forward",
+        "records": 4,
+        "schema_sha256": "sha256:74182283be5c362c75bbd7f8ba5b5938c56a72387caf324ca88391b437258dd0",
+        "root_sha256": "sha256:8c0681362ee4eaf9de5449f13547d7f47ca8d0fd9cccf059b55fa30f37910756",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.pugrest.normalize",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "rcsb.entries",
+        "tier": "forward",
+        "records": 2,
+        "schema_sha256": "sha256:8de740a12a9177d5329017bc61d81e336b7a3739f74597d74b5951b9a16986b3",
+        "root_sha256": "sha256:005a28de5ac18dd040b5186604970aee2b3f0218d2173be3c4dd12a0caa9b335",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "rcsb.graphql.normalize",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "rcsb.files",
+        "tier": "membership",
+        "records": 2,
+        "schema_sha256": "sha256:3199697735d8a6a2ec997748812cab207727443195f77d5f9624732142df8624",
+        "root_sha256": "sha256:d80a647ee63101025b850cbc75d4a5bc662601a0e97f48db3f3286249061313e",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "rcsb.files.describe",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "rcsb.ligands",
+        "tier": "forward",
+        "records": 2,
+        "schema_sha256": "sha256:8063bb5a3187ed6d82bc5d1c252d7733936c244d93609095abc955550bf9e612",
+        "root_sha256": "sha256:dc222df33cacbff9f52fd3c6f9e84f2495ce3795e0e806e3ac29bdccadfa1d7b",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "rcsb.graphql.normalize",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "rcsb.polymer_entities",
+        "tier": "forward",
+        "records": 3,
+        "schema_sha256": "sha256:1146a37f4495d0d93fd034d78dc2983a73e58c5b4d8d2438ea74827da4632d6d",
+        "root_sha256": "sha256:9284579491adc61e19f935ec44a2413603b9bab08201ca802ee7a8db4aa12607",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "rcsb.graphql.normalize",
+          "version": 1,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      }
+    ]
+  },
+  "licensing": {
+    "registry": {
+      "version": "golden-1",
+      "sha256": "sha256:d37539a370b98b9d1b9b3dd5d9f7758f2046accf92fbb6b78d26c98fa872f972"
+    },
+    "record_sets": [
+      {
+        "name": "chembl.egfr_activities",
+        "license_root_sha256": "sha256:77045e96ff5822799a17c56e7406404f57e926acc66823262b6002e53357aace",
+        "licenses": {
+          "CC-BY-SA-3.0": 2
+        }
+      },
+      {
+        "name": "pubchem.annotation_compound_links",
+        "license_root_sha256": "sha256:288d406315661ad78520155ba2c2d379edaf7d23c742b1b07a8ff79c42dd9bb1",
+        "licenses": {
+          "LicenseRef-NCBI-public-domain": 5
+        }
+      },
+      {
+        "name": "pubchem.annotations",
+        "license_root_sha256": "sha256:f5cabdd657da060ec3e3dba76c070f7b661f3146c8c9e2505d4f3057318396c2",
+        "licenses": {
+          "CC-BY-4.0": 2,
+          "CC0-1.0": 2
+        }
+      },
+      {
+        "name": "pubchem.bioactivities",
+        "license_root_sha256": "sha256:653a9429e77c38738591f80c6f8a9b82b283d65964977a29a9655d0c5fc6974a",
+        "licenses": {
+          "LicenseRef-NCBI-public-domain": 3
+        }
+      },
+      {
+        "name": "pubchem.compounds",
+        "license_root_sha256": "sha256:087aab34d48288e4ec7a69b23baa2f2d8b75062dfecad94d166dfd01094885de",
+        "licenses": {
+          "LicenseRef-NCBI-public-domain": 4
+        }
+      },
+      {
+        "name": "rcsb.entries",
+        "license_root_sha256": "sha256:2199bf404d2da41c2b00f90b1f8ed49803d3dd0a064edf85238a10c989497d44",
+        "licenses": {
+          "CC0-1.0": 2
+        }
+      },
+      {
+        "name": "rcsb.files",
+        "license_root_sha256": "sha256:730f34e158d3bf4d3956c0ebb02a5913473888176009ebce27b2c4c08030e64a",
+        "licenses": {
+          "CC0-1.0": 2
+        }
+      },
+      {
+        "name": "rcsb.ligands",
+        "license_root_sha256": "sha256:3a2269b1f653a5111d6faf6822c3aadca44ba2dfb06abaf664923e384326ac59",
+        "licenses": {
+          "CC0-1.0": 2
+        }
+      },
+      {
+        "name": "rcsb.polymer_entities",
+        "license_root_sha256": "sha256:158633c4e55f88fdd32ef8696c2ff3bfa9546bee815161251e3436511d45b476",
+        "licenses": {
+          "CC0-1.0": 3
+        }
+      }
+    ],
+    "verdict": {
+      "verdict": "ok-with-obligations",
+      "commercial_use": "allowed",
+      "share_alike": "required",
+      "reason_codes": [
+        "attribution_required",
+        "share_alike_required"
+      ]
+    }
+  },
+  "context": {
+    "created_at": "2026-11-28T00:00:00Z",
+    "tool": {
+      "name": "provsnap",
+      "version": "0.1.0"
+    },
+    "adapters": [
+      {
+        "id": "chembl",
+        "distribution": "provsnap",
+        "version": "0.1.0"
+      },
+      {
+        "id": "pubchem",
+        "distribution": "provsnap",
+        "version": "0.1.0"
+      },
+      {
+        "id": "rcsb",
+        "distribution": "provsnap",
+        "version": "0.1.0"
+      }
+    ],
+    "environment": {
+      "python": "3.12.0",
+      "pyarrow": "26.0.0",
+      "sqlite": "3.54.1",
+      "platform": "linux-64"
+    },
+    "retrieval_manifest": {
+      "name": "retrievals.parquet",
+      "rows": 9,
+      "sha256": "sha256:abababababababababababababababababababababababababababababababab"
+    },
+    "retrievals": [
+      {
+        "source": "chembl",
+        "started_at": "2026-11-28T00:00:00Z",
+        "finished_at": "2026-11-28T00:00:01Z",
+        "upstream_state": null
+      },
+      {
+        "source": "pubchem",
+        "started_at": "2026-11-28T00:00:01Z",
+        "finished_at": "2026-11-28T00:00:02Z",
+        "upstream_state": null
+      },
+      {
+        "source": "rcsb",
+        "started_at": "2026-11-28T00:00:02Z",
+        "finished_at": "2026-11-28T00:00:03Z",
+        "upstream_state": "2026_47"
+      }
+    ]
+  }
+}

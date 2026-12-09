@@ -1,0 +1,10 @@
+name = "hf-dataset-starter"
+version = "1"
+
+[[source]]
+id = "huggingface"
+release = "0bda0ce801be0fa2f464ff845a9d5ceae99aad7d"
+
+[source.select]
+ids = ["dataset:scikit-learn/iris"]
+record_sets = ["repositories", "files"]

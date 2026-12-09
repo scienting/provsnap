@@ -1,0 +1,3 @@
+{"unit": "9000000000000007", "keys": [{}], "record": {"_public_on": "2011-07-21", "_public_precision": "day", "_id": "pubchem.compound:9000000000000007", "charge": -1, "exact_mass": "61.01910", "smiles": "OC([O-])=N", "xlogp": 2, "xlogp_variant": "XLOGP3_AA"}}
+{"unit": "9000000000000013", "keys": [{}], "record": {"_public_on": "2014-03-01", "_public_precision": "month", "_id": "pubchem.compound:9000000000000013", "charge": 0, "exact_mass": "87.06841", "smiles": "OCC1CC1N", "xlogp": "-1.10", "xlogp_variant": "XLOGP3"}}
+{"unit": "9000000000000023", "keys": [{}], "record": {"_public_on": null, "_public_precision": "unknown", "_id": "pubchem.compound:9000000000000023", "charge": 1, "exact_mass": "97.07600", "smiles": "C[N+]1=CC=CN1", "xlogp": null, "xlogp_variant": null}}

@@ -1,0 +1,8 @@
+{"fields": [
+  {"name": "_id", "type": "string", "nullable": false, "hashed": true, "role": "key"},
+  {"name": "_public_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.public",
+   "basis": "deposit date of the annotation", "bound": "lower_bound", "accession": false},
+  {"name": "_public_precision", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "annotation_id", "type": "string", "nullable": false, "hashed": true, "role": "ref", "ref_to": "pubchem.annotations"},
+  {"name": "compound_id", "type": "string", "nullable": false, "hashed": true, "role": "ref", "ref_to": "pubchem.compounds"}
+]}

@@ -1,0 +1,13 @@
+{"fields": [
+  {"name": "_id", "type": "string", "nullable": false, "hashed": true, "role": "key"},
+  {"name": "_public_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.public",
+   "basis": "create date of the compound", "bound": "lower_bound", "accession": false},
+  {"name": "_public_precision", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "charge", "type": "int", "nullable": false, "hashed": true, "role": null},
+  {"name": "exact_mass", "type": "string", "nullable": true, "hashed": true, "role": "property",
+   "unit": "Da", "method": "as the source writes it"},
+  {"name": "smiles", "type": "string", "nullable": true, "hashed": true, "role": "molecule.smiles"},
+  {"name": "xlogp", "type": "float64", "nullable": true, "hashed": true, "role": "property",
+   "unit": "1", "method": "XLogP3 or XLogP3-AA, variant not stated by the source"},
+  {"name": "xlogp_variant", "type": "string", "nullable": true, "hashed": false, "role": null}
+]}

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 356" width="880" height="356" role="img" aria-labelledby="term-title term-desc">
+  <title id="term-title">Provsnap CLI session</title>
+  <desc id="term-desc">Minimalist console output showing provsnap lock, verify, licenses, and export with paper-kit and PyMOL mmCIF files.</desc>
+
+  <defs>
+    <style>
+      .mono { font-family: "Atkinson Hyperlegible Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      @keyframes cursor-blink {
+        0%, 49% { opacity: 1; }
+        50%, 100% { opacity: 0.2; }
+      }
+      .cursor { animation: cursor-blink 1.2s step-end infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .cursor { animation: none !important; opacity: 1 !important; }
+      }
+    </style>
+  </defs>
+
+  <!-- Flat Scienting console surface -->
+  <rect x="0.5" y="0.5" width="879" height="355" rx="10" fill="#131C17" stroke="#2D4235" stroke-width="1"/>
+
+  <!-- Minimal header rule (no fake traffic lights) -->
+  <line x1="28" y1="40" x2="852" y2="40" stroke="#223128" stroke-width="1"/>
+  <text x="28" y="26" class="mono" font-size="11" font-weight="700" letter-spacing="1.2" fill="#8DCB9D">PROVSNAP CLI</text>
+  <text x="852" y="26" text-anchor="end" class="mono" font-size="11" fill="#6F8476">lock  ·  verify  ·  licenses  ·  export</text>
+
+  <!-- Crisp restrained 2-tone transcript -->
+  <g class="mono" font-size="13">
+    <text x="28" y="72" fill="#8DCB9D">$</text>
+    <text x="46" y="72" fill="#E2E9DD">provsnap lock examples/pdb-kinase.toml --output pdb-kinase.lock</text>
+    <text x="46" y="94" fill="#A5B5A9">Locked 14 structures (rcsb.structures)  ·  root sha256:9f4c82e1…a71b</text>
+
+    <text x="28" y="132" fill="#8DCB9D">$</text>
+    <text x="46" y="132" fill="#E2E9DD">provsnap verify pdb-kinase.lock</text>
+    <text x="46" y="154" fill="#8DCB9D">OK</text>
+    <text x="72" y="154" fill="#A5B5A9">14/14 records and mmCIF artifacts match canonical Merkle root</text>
+
+    <text x="28" y="192" fill="#8DCB9D">$</text>
+    <text x="46" y="192" fill="#E2E9DD">provsnap licenses pdb-kinase.lock</text>
+    <text x="46" y="214" fill="#A5B5A9">CC0-1.0: 14 records (100%)  ·  commercial-ready  ·  0 unknown</text>
+
+    <text x="28" y="252" fill="#8DCB9D">$</text>
+    <text x="46" y="252" fill="#E2E9DD">provsnap export pdb-kinase.lock ./out --paper-kit --include-files</text>
+    <text x="46" y="274" fill="#A5B5A9">Wrote ./out/tables/rcsb/structures.parquet  +  14 PyMOL .cif.gz files</text>
+    <text x="46" y="294" fill="#A5B5A9">Wrote ./out/croissant.json, references.bib, data_availability.md</text>
+
+    <!-- Quiet prompt + minimal cursor -->
+    <text x="28" y="330" fill="#8DCB9D">$</text>
+    <rect x="46" y="319" width="8" height="14" fill="#8DCB9D" class="cursor"/>
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+{"fields": [
+  {"name": "_id", "type": "string", "nullable": false, "hashed": true, "role": "key"},
+  {"name": "_public_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.public",
+   "basis": "initial release date of the entry", "bound": "exact", "accession": false},
+  {"name": "_public_precision", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "entry_id", "type": "string", "nullable": false, "hashed": true, "role": "ref", "ref_to": "rcsb.entries"},
+  {"name": "component_id", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "smiles", "type": "string", "nullable": true, "hashed": true, "role": "molecule.smiles"},
+  {"name": "formula_weight", "type": "float64", "nullable": true, "hashed": true, "role": "property",
+   "unit": "g/mol", "method": "as deposited"},
+  {"name": "synonyms", "type": "list<string>", "nullable": true, "hashed": true, "role": null}
+]}

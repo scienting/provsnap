@@ -1,0 +1,12 @@
+{"fields": [
+  {"name": "title", "type": "string", "nullable": true, "hashed": true, "role": null},
+  {"name": "_id", "type": "string", "nullable": false, "hashed": true, "role": "key"},
+  {"name": "_public_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.public",
+   "basis": "initial release date of the entry", "bound": "exact", "accession": true},
+  {"name": "_public_precision", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "deposited_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.deposited",
+   "basis": "deposit date of the entry", "bound": "exact"},
+  {"name": "resolution", "type": "float64", "nullable": true, "hashed": true, "role": "property",
+   "unit": "angstrom", "method": "as deposited"},
+  {"name": "experimental_method", "type": "string", "nullable": true, "hashed": false, "role": null}
+]}

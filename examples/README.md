@@ -1,0 +1,98 @@
+# Starter Recipes and Walkthroughs
+
+This directory holds runnable starter recipes for every built-in provsnap adapter plus a zero-network Python walkthrough.
+Every `.toml` recipe here is parsed and normalized automatically in `tests/unit/test_docs_site.py`, and the offline walkthrough runs end to end in the test suite.
+
+| File | Adapter(s) | What It Demonstrates |
+| --- | --- | --- |
+| `fixture-offline.toml` | `fixture` | Zero-network 60-second demo: lock, verify, inspect licenses, derive, bundle, and export. |
+| `walkthrough_offline.py` | `fixture` | Complete Python API walkthrough (`lock` -> `verify` -> `licenses` -> `read_table` -> `derive` -> `diff` -> `bundle` -> `sync` -> `export`). |
+| `pdb-kinase.toml` | `rcsb` | Pin RCSB PDB entries, polymer entities, and `mmcif` coordinate files as of a fixed calendar date, then materialize `.cif.gz` files for `PyMOL`. |
+| `pubchem-solubility.toml` | `pubchem` | Pin PubChem compounds plus HSDB `LogP` and `Solubility` annotations, then parse units and merge duplicates with `provsnap derive`. |
+| `chembl-egfr.toml` | `chembl` | Pin a numbered ChEMBL SQLite release and run a declarative `SELECT` query inside the read-only SQLite sandbox. |
+| `hf-dataset.toml` | `huggingface` | Pin a Hugging Face Hub dataset to an exact 40-character Git commit SHA and materialize verified repository files. |
+| `multi-source-cadd.toml` | `rcsb`, `pubchem` | Combine 3D protein structures and compound property annotations into a single cross-modality lockfile. |
+
+## 1. Try Provsnap Offline in 60 Seconds
+
+No account, API key, or internet access is required for the built-in `fixture` adapter.
+
+### Command Line
+
+```bash
+provsnap lock examples/fixture-offline.toml --output fixture.lock
+provsnap verify fixture.lock
+provsnap licenses fixture.lock
+provsnap derive fixture.lock --transform license_filter --mode commercial --output commercial.lock
+provsnap export commercial.lock ./fixture-export --paper-kit --include-files
+```
+
+### Python End-to-End Walkthrough
+
+```bash
+python examples/walkthrough_offline.py
+```
+
+This runs the entire lifecycle in a temporary directory and prints the resulting `snapshot_id`, license verdict, derived snapshot IDs, bundle sync confirmation, and exported file paths.
+
+## 2. RCSB PDB Structures for PyMOL
+
+Set your contact address once per shell session before calling public biomedical APIs:
+
+```bash
+export PROVSNAP_CONTACT="you@institution.edu"
+provsnap lock examples/pdb-kinase.toml --output pdb-kinase.lock
+provsnap export pdb-kinase.lock ./pdb-export --paper-kit --include-files
+```
+
+Passing `--include-files` verifies each stored blob's SHA-256 digest and writes `./pdb-export/files/pdb_00001tup.cif.gz` and `./pdb-export/files/pdb_00004hhb.cif.gz`, which open directly in `PyMOL` or `ChimeraX`.
+
+## 3. PubChem Drug-Design Annotations and Unit Parsing
+
+Lock compound descriptors plus HSDB `LogP` and `Solubility` annotations, then derive parsed numeric columns or deduplicated compound-level rows:
+
+```bash
+export PROVSNAP_CONTACT="you@institution.edu"
+provsnap lock examples/pubchem-solubility.toml --output pubchem.lock
+provsnap licenses pubchem.lock
+provsnap derive pubchem.lock --transform pubchem_parse_annotations --output pubchem-parsed.lock
+provsnap derive pubchem.lock --transform pubchem_merge_compounds --output pubchem-merged.lock
+```
+
+## 4. ChEMBL Sandboxed SQLite Queries
+
+Pin a numbered ChEMBL SQLite release, verify its upstream checksum, and run a read-only `SELECT` query with depositor filtering:
+
+```bash
+export PROVSNAP_CONTACT="you@institution.edu"
+provsnap lock examples/chembl-egfr.toml --output chembl-egfr.lock
+provsnap verify chembl-egfr.lock
+```
+
+## 5. Hugging Face Hub Exact-Commit Pinning
+
+Pin a Hugging Face Hub dataset to an exact 40-character commit SHA and materialize the verified dataset files:
+
+```bash
+export PROVSNAP_CONTACT="you@institution.edu"
+provsnap lock examples/hf-dataset.toml --output hf-iris.lock
+provsnap export hf-iris.lock ./hf-export --include-files
+```
+
+Verified files are written under `./hf-export/files/huggingface/dataset/scikit-learn/iris/`.
+
+## 6. Multi-Source Cross-Modality Benchmark
+
+Combine RCSB PDB structures and PubChem compound properties under one lockfile, split by public release date, and export a publication bundle with Croissant 1.1 metadata and manuscript citations:
+
+```bash
+export PROVSNAP_CONTACT="you@institution.edu"
+provsnap lock examples/multi-source-cadd.toml --output cadd.lock
+provsnap derive cadd.lock --transform date_window --before 2024-01-01 --output cadd-train.lock
+provsnap derive cadd.lock --transform date_window --since 2024-01-01 --output cadd-test.lock
+provsnap export cadd-test.lock ./cadd-release --format parquet --croissant --paper-kit --include-files
+```
+
+## Using Provsnap with an AI Coding Agent
+
+Copy or point your coding agent at [`skills/provsnap/SKILL.md`](../skills/provsnap/SKILL.md) for a concise command cheat sheet, recipe templates, exit-code reference, and common workflow guardrails.

@@ -1,0 +1,53 @@
+target-version = "py312"
+
+[lint]
+select = ["ALL"]
+ignore = [
+  "COM812",
+  "D203",
+  "D213",
+]
+
+[lint.per-file-ignores]
+"!src/provsnap/_core/**" = ["TID251"]
+"examples/**" = ["INP001"]
+"tests/**" = [
+  "INP001",
+  "PLR2004",
+  "S101",
+]
+"tests/oracle/lockv1/**" = [
+  "C901",
+  "PLR0911",
+  "PLR0912",
+  "RET503", # A function may end in a `fail` call, which Ruff cannot see never returns.
+]
+# The vectors are untyped JSON read from a file, so their accessors return Any.
+"tests/oracle/test_vectors.py" = ["ANN401"]
+
+[lint.isort]
+known-first-party = ["_guards", "fakes", "fault", "oracle", "storecheck", "tablecheck"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.flake8-copyright]
+# REUSE-IgnoreStart
+notice-rgx = '\A(?:#![^\n]*\n)?# SPDX-FileCopyrightText: \d{4} Scienting\n# SPDX-License-Identifier: Apache-2\.0\n'
+# REUSE-IgnoreEnd
+
+[lint.flake8-tidy-imports.banned-api]
+"datetime.date.today".msg = "The pure core reads the time only through its clock interface."
+"datetime.datetime.now".msg = "The pure core reads the time only through its clock interface."
+"datetime.datetime.today".msg = "The pure core reads the time only through its clock interface."
+"datetime.datetime.utcnow".msg = "The pure core reads the time only through its clock interface."
+"os.getrandom".msg = "The pure core must be deterministic, so it draws no random values."
+"os.urandom".msg = "The pure core must be deterministic, so it draws no random values."
+"random".msg = "The pure core must be deterministic, so it draws no random values."
+"secrets".msg = "The pure core must be deterministic, so it draws no random values."
+"socket".msg = "The pure core does no network I/O."
+"time".msg = "The pure core reads the time only through its clock interface."
+"uuid.uuid1".msg = "uuid1 depends on the clock and the host, which the pure core must not."
+"uuid.uuid4".msg = "The pure core must be deterministic, so it draws no random values."
+"uuid.uuid6".msg = "uuid6 depends on the clock and on random bits, which the pure core must not."
+"uuid.uuid7".msg = "uuid7 depends on the clock and on random bits, which the pure core must not."

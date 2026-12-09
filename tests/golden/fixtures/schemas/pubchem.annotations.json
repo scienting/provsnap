@@ -1,0 +1,9 @@
+{"fields": [
+  {"name": "_id", "type": "string", "nullable": false, "hashed": true, "role": "key"},
+  {"name": "_public_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.public",
+   "basis": "deposit date of the annotation", "bound": "lower_bound", "accession": false},
+  {"name": "_public_precision", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "heading", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "payload", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "reference_number", "type": "int", "nullable": true, "hashed": false, "role": null}
+]}

@@ -1,0 +1,14 @@
+[pytest]
+minversion = "9.2"
+testpaths = ["tests"]
+addopts = [
+  "--strict-markers",
+  "--strict-config",
+  "--import-mode=importlib",
+  "-ra",
+  "-p",
+  "_guards.plugin",
+]
+pythonpath = ["tests"]
+xfail_strict = true
+filterwarnings = ["error"]

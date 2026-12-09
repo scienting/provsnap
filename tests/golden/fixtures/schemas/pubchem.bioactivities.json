@@ -1,0 +1,10 @@
+{"fields": [
+  {"name": "_id", "type": "string", "nullable": false, "hashed": true, "role": "key"},
+  {"name": "_public_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.public",
+   "basis": "deposit date of the assay", "bound": "lower_bound", "accession": false},
+  {"name": "_public_precision", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "activity_value", "type": "float64", "nullable": true, "hashed": true, "role": "property",
+   "unit": "uM", "method": "as the depositor writes it"},
+  {"name": "aid", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "outcome", "type": "string", "nullable": false, "hashed": true, "role": null}
+]}

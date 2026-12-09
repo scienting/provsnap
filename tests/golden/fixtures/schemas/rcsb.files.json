@@ -1,0 +1,10 @@
+{"fields": [
+  {"name": "_id", "type": "string", "nullable": false, "hashed": true, "role": "key"},
+  {"name": "_public_on", "type": "date32", "nullable": true, "hashed": true, "role": "date.public",
+   "basis": "initial release date of the entry", "bound": "exact", "accession": false},
+  {"name": "_public_precision", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "entry_id", "type": "string", "nullable": false, "hashed": true, "role": "ref", "ref_to": "rcsb.entries"},
+  {"name": "kind", "type": "string", "nullable": false, "hashed": true, "role": null},
+  {"name": "content_sha256", "type": "string", "nullable": false, "hashed": true, "role": "structure.file"},
+  {"name": "file_name", "type": "string", "nullable": false, "hashed": false, "role": null}
+]}

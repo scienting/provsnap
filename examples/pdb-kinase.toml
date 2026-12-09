@@ -1,0 +1,11 @@
+name = "pdb-kinase-starter"
+version = "1"
+
+[[source]]
+id = "rcsb"
+as_of = 2026-01-15
+
+[source.select]
+ids = ["1TUP", "4HHB"]
+record_sets = ["entries", "polymer_entities", "files"]
+files = ["mmcif"]
