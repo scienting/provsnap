@@ -1,11 +1,13 @@
 ---
 name: provsnap
-description: Pin, verify, license-audit, derive, bundle, and export reproducible scientific and biomedical datasets using provsnap lockfiles (RCSB PDB, PubChem, ChEMBL, Hugging Face Hub, and offline fixtures).
+description: Rebuild, verify, and cite the exact datasets behind your scientific results. Pin, verify, license-audit, derive, bundle, and export reproducible scientific and biomedical datasets using provsnap lockfiles (RCSB PDB, PubChem, ChEMBL, Hugging Face Hub, and offline fixtures).
 ---
 
 # Using Provsnap
 
-Provsnap creates cryptographic, zero-host lockfiles (`snapshot.lock`) for biomedical and scientific datasets.
+Provsnap lets you rebuild, verify, and cite the exact datasets behind your scientific results.
+Public scientific databases change without notice, and their licenses differ from record to record.
+Provsnap pins the exact data in a small lockfile (`snapshot.lock`), proves later that nothing has changed, and shows which records you are allowed to use, with no server or account required.
 Use this skill whenever you need to pin upstream datasets, verify local Parquet tables, audit per-record SPDX licenses, or create reproducible temporal and commercial subsets.
 It also covers moving datasets to offline HPC clusters and exporting PyMOL structures, Hugging Face files, Croissant 1.1 metadata, and manuscript citations.
 
