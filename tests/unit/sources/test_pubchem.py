@@ -1156,3 +1156,68 @@ def test_assay_summary_and_csv_preserve_experimental_and_result_metadata() -> No
     assert meta["PubChem Standard Value"]["is_active_concentration"] == "1"
     assert meta["Ki"]["unit"] == "NANOMOLAR"
     assert meta["Target Accession(s)"]["type"] == "TARGET_NCBI_PROTEIN_ACCESSION"
+
+
+@pytest.mark.anyio
+async def test_assay_direct_dsn_resolution() -> None:
+    """BioAssays whose summary `SourceName` is already a listed DSN resolve to it."""
+    source_table = (
+        b"Source Name,DSN\n"
+        b"National Center for Advancing Translational Sciences (NCATS),NCGC\n"
+        b"EPA ToxCast,30476\n"
+    )
+    summary_json = json.dumps(
+        {
+            "AssaySummaries": {
+                "AssaySummary": [
+                    {
+                        "AID": 1727,
+                        "Version": 1,
+                        "Revision": 1,
+                        "SourceName": "NCGC",
+                        "Name": "EGFR confirmation",
+                        "LastDataChange": {"Year": 2024, "Month": 5, "Day": 1},
+                        "Target": [{"Accession": "P00533", "Name": "EGFR"}],
+                    }
+                ]
+            }
+        }
+    ).encode("utf-8")
+    assay_csv = (
+        b"PUBCHEM_RESULT_TAG,PUBCHEM_SID,PUBCHEM_CID,PUBCHEM_ACTIVITY_OUTCOME,"
+        b"PUBCHEM_ACTIVITY_SCORE,Potency\n"
+        b"RESULT_TYPE,,,,,FLOAT\n"
+        b"RESULT_UNIT,,,,,MICROMOLAR\n"
+        b"1,100,2244,Active,80,1.5\n"
+    )
+    source = Scenario.source_from_recipe(
+        PubchemAdapter,
+        """\
+name = "ncgc-direct-dsn"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select.assays]
+ids = ["1727"]
+""",
+    )
+    ctx = FakeContext(
+        hosts=PubchemAdapter.hosts,
+        answers={
+            SOURCE_TABLE_URL: source_table,
+            assay_summary_url(("1727",)): summary_json,
+            assay_csv_url("1727", 1, 1): assay_csv,
+        },
+    )
+    adapter = PubchemAdapter()
+    pin = Pin(kind="rolling", as_of=None, release=None)
+    plan = await adapter.plan(ctx, source, pin)
+    fetched = await adapter.fetch(ctx, plan)
+    seen_dsns: list[str | None] = []
+    for item in fetched:
+        async for rs, batch in adapter.normalize(ctx, source, item):
+            if rs == BIOACTIVITIES:
+                seen_dsns.extend(batch.column("source_dsn").to_pylist())
+    assert seen_dsns == ["NCGC"]

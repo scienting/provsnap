@@ -557,6 +557,8 @@ def bioactivity_summaries_batch(
     rows: Sequence[BioactivitySummaryRow],
     summaries: Mapping[str, AssaySummary],
     dsns: Mapping[str, str],
+    *,
+    known_dsns: frozenset[str] = frozenset(),
 ) -> pa.RecordBatch:
     """Build a `pubchem.bioactivity_summaries` Arrow batch with assay metadata."""
     public_on: list[dt.date | None] = []
@@ -576,7 +578,10 @@ def bioactivity_summaries_batch(
         public_precision.append("day" if pub_date is not None else "unknown")
         src_name = "" if summary is None else summary.source_name
         source_names.append(src_name)
-        source_dsns.append(annotation_dsn(src_name, dsns) if src_name else None)
+        dsn = annotation_dsn(src_name, dsns) if src_name else None
+        if dsn is None and src_name in known_dsns:
+            dsn = src_name
+        source_dsns.append(dsn)
         assay_names.append(None if summary is None else summary.name)
         assay_source_ids.append(None if summary is None else summary.source_id)
         assay_methods.append(None if summary is None else summary.method)

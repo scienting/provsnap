@@ -435,6 +435,7 @@ class PubchemAdapter(BaseAdapter):
         """Initialize per-run planning and normalization state."""
         self._source_table: tuple[SourceRow, ...] | None = None
         self._dsns: dict[str, str] = {}
+        self._known_dsns: frozenset[str] = frozenset()
         self._registry: Registry | None = None
         self._license_cache: dict[str | None, str] = {}
         self._plan_targets: dict[tuple[str, bytes | None], _PlanTarget] = {}
@@ -479,7 +480,16 @@ class PubchemAdapter(BaseAdapter):
                 raise InternalError(msg)
             self._source_table = parse_source_table(retrieved.body)
             self._dsns = dsns_of_names(self._source_table)
+            self._known_dsns = frozenset(row.dsn for row in self._source_table)
         return self._source_table
+
+    def _assay_dsn(self, source_name: str) -> str | None:
+        dsn = annotation_dsn(source_name, self._dsns)
+        if dsn is not None:
+            return dsn
+        if source_name in self._known_dsns:
+            return source_name
+        return None
 
     def _annotation_license(self, source_dsn: str | None) -> str:
         cached = self._license_cache.get(source_dsn)
@@ -775,7 +785,7 @@ class PubchemAdapter(BaseAdapter):
             if summary is None:
                 answers[aid] = AssayAnswer(status="not_found")
                 continue
-            dsn = annotation_dsn(summary.source_name, self._dsns)
+            dsn = self._assay_dsn(summary.source_name)
             answers[aid] = served(
                 AssayAnswer,
                 {
@@ -1064,7 +1074,7 @@ class PubchemAdapter(BaseAdapter):
         self, target: _AssayCsvTarget, body: bytes, wanted: frozenset[str]
     ) -> list[tuple[str, pa.RecordBatch]]:
         summary = self._assay_summaries[target.aid]
-        dsn = annotation_dsn(summary.source_name, self._dsns)
+        dsn = self._assay_dsn(summary.source_name)
         bio_rows, comp_links = parse_assay_csv(
             body, aid=target.aid, version=target.version, revision=target.revision
         )
@@ -1097,7 +1107,7 @@ class PubchemAdapter(BaseAdapter):
         self, target: _AssaySummaryOnlyTarget, wanted: frozenset[str]
     ) -> list[tuple[str, pa.RecordBatch]]:
         summary = self._assay_summaries[target.aid]
-        dsn = annotation_dsn(summary.source_name, self._dsns)
+        dsn = self._assay_dsn(summary.source_name)
         if "bioactivity_target_links" in wanted and summary.targets:
             return [
                 (
