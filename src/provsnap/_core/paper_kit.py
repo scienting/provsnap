@@ -209,8 +209,8 @@ def render_bibtex(lock: Lock) -> str:
                 "@software{provsnap,",
                 "  author  = {{Scienting}},",
                 (
-                    "  title   = {provsnap: Hash-pinned lockfiles for biomedical and"
-                    " scientific data},"
+                    "  title   = {provsnap: Rebuild, verify, and cite the exact"
+                    " datasets behind your scientific results},"
                 ),
                 f"  version = {{{tool_version}}},",
                 f"  year    = {{{year}}},",
