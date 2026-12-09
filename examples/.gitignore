@@ -1,0 +1,11 @@
+# Generated outputs from running starter recipes and offline examples
+out/
+*.lock
+*.html
+*-audit.md
+*-export/
+*-parquet/
+*-release/
+
+# Keep committed offline starter lockfile tracked
+!offline-pubchem/raw.lock

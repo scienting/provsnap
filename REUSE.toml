@@ -19,6 +19,7 @@ path = [
   "REUSE.toml",
   "docs/**/*.md",
   "docs/assets/*.svg",
+  "examples/.gitignore",
   "examples/*.md",
   "examples/*.toml",
   "examples/offline-pubchem/README.md",

@@ -298,12 +298,13 @@ provsnap inspect admet-analysis.lock --cid 2244 --json
 Use `--diagram ascii` (default), `--diagram mermaid`, or `--diagram none` to control data-flow visualization, and `--sample N` or `--all` to control how many matching rows are traced.
 Pass `--report-md PATH` to save a shareable Markdown report, or `--report-html PATH` to generate a self-contained offline HTML5 explorer page with an inline SVG diagram, tabbed audits, and live search alongside your exported Parquet tables.
 
-To try the entire `sync`, `verify`, `derive`, `inspect --report-html`, and `export` pipeline immediately with real public-domain PubChem compounds, annotations, and NIH/NCATS BioAssays and zero network access, start from `examples/offline-pubchem/`:
+To try the entire `sync`, `verify`, `derive`, `inspect --report-html`, and `export` pipeline immediately with real public-domain PubChem compounds, annotations, and NIH/NCATS BioAssays and zero network access, run from `examples/` (where `examples/.gitignore` keeps generated outputs untracked):
 
 ```bash
-provsnap sync examples/offline-pubchem/raw.lock \
-  --from examples/offline-pubchem/raw.bundle.zip
-provsnap derive examples/offline-pubchem/raw.lock \
+cd examples
+provsnap sync offline-pubchem/raw.lock \
+  --from offline-pubchem/raw.bundle.zip
+provsnap derive offline-pubchem/raw.lock \
   --transform pubchem_compound_annotations --output pubchem-annotations.lock
 provsnap inspect pubchem-annotations.lock \
   --all --report-html annotations-explorer.html

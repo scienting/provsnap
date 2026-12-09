@@ -19,12 +19,16 @@ Every `.toml` recipe here is parsed and normalized automatically in `tests/unit/
 
 ## 1. Try Provsnap Offline in 60 Seconds
 
+Run all commands below from inside `examples/` (`cd examples`).
+`examples/.gitignore` ignores generated `*.lock`, `*.html`, `*-audit.md`, `*-export/`, `*-parquet/`, and `*-release/` outputs so `git status` stays clean.
+
 No account, API key, or internet access is required for the built-in `fixture` adapter.
 
 ### Command Line
 
 ```bash
-provsnap lock examples/fixture-offline.toml --output fixture.lock
+cd examples
+provsnap lock fixture-offline.toml --output fixture.lock
 provsnap verify fixture.lock
 provsnap licenses fixture.lock
 provsnap derive fixture.lock --transform license_filter --mode commercial --output commercial.lock
@@ -34,7 +38,8 @@ provsnap export commercial.lock ./fixture-export --paper-kit --include-files
 ### Python End-to-End Walkthrough
 
 ```bash
-python examples/walkthrough_offline.py
+cd examples
+python walkthrough_offline.py
 ```
 
 This runs the entire lifecycle in a temporary directory and prints the resulting `snapshot_id`, license verdict, derived snapshot IDs, bundle sync confirmation, and exported file paths.
@@ -44,12 +49,13 @@ This runs the entire lifecycle in a temporary directory and prints the resulting
 Sync the committed strictly public-domain PubChem bundle (`CC0-1.0` and `LicenseRef-us-government-public-domain`), derive analysis-ready annotation and binding-affinity Parquet tables, and open an offline HTML pipeline explorer without making any API requests:
 
 ```bash
-provsnap sync examples/offline-pubchem/raw.lock \
-  --from examples/offline-pubchem/raw.bundle.zip
-provsnap derive examples/offline-pubchem/raw.lock \
+cd examples
+provsnap sync offline-pubchem/raw.lock \
+  --from offline-pubchem/raw.bundle.zip
+provsnap derive offline-pubchem/raw.lock \
   --transform pubchem_compound_annotations \
   --output pubchem-annotations.lock
-provsnap derive examples/offline-pubchem/raw.lock \
+provsnap derive offline-pubchem/raw.lock \
   --transform pubchem_bioaffinity_table \
   --output pubchem-bioaffinity.lock
 provsnap inspect pubchem-annotations.lock \
@@ -66,8 +72,9 @@ See [`offline-pubchem/README.md`](offline-pubchem/README.md) for details on the 
 Set your contact address once per shell session before calling public biomedical APIs:
 
 ```bash
+cd examples
 export PROVSNAP_CONTACT="you@institution.edu"
-provsnap lock examples/pdb-kinase.toml --output pdb-kinase.lock
+provsnap lock pdb-kinase.toml --output pdb-kinase.lock
 provsnap export pdb-kinase.lock ./pdb-export --paper-kit --include-files
 ```
 
@@ -78,8 +85,9 @@ Passing `--include-files` verifies each stored blob's SHA-256 digest and writes 
 Lock compound descriptors plus HSDB `LogP` and `Solubility` annotations, then derive parsed numeric columns or deduplicated compound-level rows:
 
 ```bash
+cd examples
 export PROVSNAP_CONTACT="you@institution.edu"
-provsnap lock examples/pubchem-solubility.toml --output pubchem.lock
+provsnap lock pubchem-solubility.toml --output pubchem.lock
 provsnap licenses pubchem.lock
 provsnap derive pubchem.lock --transform pubchem_parse_annotations --output pubchem-parsed.lock
 provsnap derive pubchem.lock --transform pubchem_merge_compounds --output pubchem-merged.lock
@@ -90,8 +98,9 @@ provsnap derive pubchem.lock --transform pubchem_merge_compounds --output pubche
 Pin a numbered ChEMBL SQLite release, verify its upstream checksum, and run a read-only `SELECT` query with depositor filtering:
 
 ```bash
+cd examples
 export PROVSNAP_CONTACT="you@institution.edu"
-provsnap lock examples/chembl-egfr.toml --output chembl-egfr.lock
+provsnap lock chembl-egfr.toml --output chembl-egfr.lock
 provsnap verify chembl-egfr.lock
 ```
 
@@ -100,8 +109,9 @@ provsnap verify chembl-egfr.lock
 Pin a Hugging Face Hub dataset to an exact 40-character commit SHA and materialize the verified dataset files:
 
 ```bash
+cd examples
 export PROVSNAP_CONTACT="you@institution.edu"
-provsnap lock examples/hf-dataset.toml --output hf-iris.lock
+provsnap lock hf-dataset.toml --output hf-iris.lock
 provsnap export hf-iris.lock ./hf-export --include-files
 ```
 
@@ -112,8 +122,9 @@ Verified files are written under `./hf-export/files/huggingface/dataset/scikit-l
 Combine RCSB PDB structures and PubChem compound properties under one lockfile, split by public release date, and export a publication bundle with Croissant 1.1 metadata and manuscript citations:
 
 ```bash
+cd examples
 export PROVSNAP_CONTACT="you@institution.edu"
-provsnap lock examples/multi-source-cadd.toml --output cadd.lock
+provsnap lock multi-source-cadd.toml --output cadd.lock
 provsnap derive cadd.lock --transform date_window --before 2024-01-01 --output cadd-train.lock
 provsnap derive cadd.lock --transform date_window --since 2024-01-01 --output cadd-test.lock
 provsnap export cadd-test.lock ./cadd-release --format parquet --croissant --paper-kit --include-files

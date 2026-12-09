@@ -11,21 +11,25 @@ This directory contains a real, verified, strictly public-domain PubChem snapsho
 
 ## Try It Offline in 30 Seconds
 
+Run from `examples/` so all generated lockfiles, HTML explorers, and Parquet exports stay ignored by `examples/.gitignore` and keep `git status` clean:
+
 ```bash
+cd examples
+
 # 1. Admit the verified public-domain snapshot into your local store offline
-provsnap sync examples/offline-pubchem/raw.lock \
-  --from examples/offline-pubchem/raw.bundle.zip
+provsnap sync offline-pubchem/raw.lock \
+  --from offline-pubchem/raw.bundle.zip
 
 # 2. Verify cryptographic integrity and inspect licenses offline
-provsnap verify examples/offline-pubchem/raw.lock
-provsnap licenses examples/offline-pubchem/raw.lock
+provsnap verify offline-pubchem/raw.lock
+provsnap licenses offline-pubchem/raw.lock
 
 # 3. Derive analysis-ready compound annotations and binding-affinity tables
-provsnap derive examples/offline-pubchem/raw.lock \
+provsnap derive offline-pubchem/raw.lock \
   --transform pubchem_compound_annotations \
   --output pubchem-annotations.lock
 
-provsnap derive examples/offline-pubchem/raw.lock \
+provsnap derive offline-pubchem/raw.lock \
   --transform pubchem_bioaffinity_table \
   --output pubchem-bioaffinity.lock
 
