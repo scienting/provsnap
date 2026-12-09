@@ -320,7 +320,7 @@
     }
   },
   "context": {
-    "created_at": "2026-12-09T14:39:31Z",
+    "created_at": "2026-12-09T15:36:17Z",
     "tool": {
       "name": "provsnap",
       "version": "0.1.dev1+gb6785788c.d20261209"
@@ -339,15 +339,15 @@
       "platform": "linux-64"
     },
     "retrieval_manifest": {
-      "name": "retrieval-20261209T143926Z-38286f5b.jsonl",
+      "name": "retrieval-20261209T153612Z-65152c92.jsonl",
       "rows": 19,
-      "sha256": "sha256:e925bd7f0a90c7ddea799238b6f44eaa63e411800d1fe05984bdbb4fae149d32"
+      "sha256": "sha256:c669528d018e0ea825634c034b006c6aa3081d2203c0be111e0b2c86b99df5f9"
     },
     "retrievals": [
       {
         "source": "pubchem",
-        "started_at": "2026-12-09T14:39:26Z",
-        "finished_at": "2026-12-09T14:39:31Z",
+        "started_at": "2026-12-09T15:36:12Z",
+        "finished_at": "2026-12-09T15:36:16Z",
         "upstream_state": null
       }
     ]
