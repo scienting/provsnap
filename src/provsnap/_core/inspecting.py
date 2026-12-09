@@ -315,11 +315,11 @@ def profile_columns(
             if val is None:
                 continue
             non_null += 1
-            rendered = _preview_text(val, limit=60)
-            if rendered not in distinct:
-                distinct.add(rendered)
+            full_key = str(val)
+            if full_key not in distinct:
+                distinct.add(full_key)
                 if len(samples) < _MAX_SAMPLE_VALUES:
-                    samples.append(rendered)
+                    samples.append(_preview_text(val, limit=60))
         null_count = total - non_null
         null_rate = round(null_count / total, 4) if total > 0 else 0.0
         profiles.append(

@@ -23,12 +23,13 @@ from provsnap._core.inspecting_html import render_html_report, render_svg_flow
 def test_profile_columns_and_transform_delta() -> None:
     """Column profiling and transform deltas report null rates and schema changes."""
     rows = [
-        {"_id": "a", "val": 1.0, "note": "x" * 80},
-        {"_id": "b", "val": None, "note": "short"},
+        {"_id": "a", "val": 1.0, "note": "x" * 70 + "1"},
+        {"_id": "b", "val": None, "note": "x" * 70 + "2"},
     ]
     profiles = profile_columns(rows, ("_id", "val", "note"))
     assert profiles[0].null_count == 0
     assert profiles[1].null_rate == 0.5
+    assert profiles[2].distinct_count == 2
     assert profiles[2].sample_values[0].endswith("...")
     assert profile_columns([], ("_id",))[0].null_rate == 0.0
 
@@ -405,25 +406,133 @@ def test_render_html_report_escapes_xss_and_handles_empty_sections() -> None:
     assert "</script><img" not in html_blocked
     assert "<\\/script><img" in html_blocked
     assert 'class="badge bad"' in html_blocked
-    assert "Root snapshot (no derivations)." in html_blocked
+    assert "Root snapshot (no derivations applied)." in html_blocked
     assert "No PubChem parsing or binding-affinity audit tables" in html_blocked
     assert "No HTTP artifacts recorded." in html_blocked
     assert "..." in html_blocked
 
-    advisory = InspectReport(
-        snapshot_id="sha256:adv000000000000",
-        name="advisory-demo",
+    # Binding-affinity summary card, unused sibling in SVG, and byte/license formats.
+    unused_rs = RecordSetSummary(
+        name="pubchem.unused_sibling",
+        tier="forward",
+        records=2,
+        columns=("_id",),
+        transform_id=None,
+        transform_version=None,
+        transform_params={},
+        derived_from=(),
+        licenses=(("LicenseRef-provsnap-unverified", 2),),
+    )
+    used_rs = RecordSetSummary(
+        name="pubchem.bioactivities",
+        tier="exact",
+        records=1,
+        columns=("_id",),
+        transform_id=None,
+        transform_version=None,
+        transform_params={},
+        derived_from=(),
+        licenses=(("LicenseRef-us-government-public-domain", 1),),
+    )
+    child_rs = RecordSetSummary(
+        name="derived.pubchem_bioaffinity",
+        tier="exact",
+        records=1,
+        columns=("_id", "p_activity"),
+        transform_id="provsnap.pubchem_bioaffinity_table",
+        transform_version=1,
+        transform_params={},
+        derived_from=(("record_set", "sha256:bio"),),
+        licenses=(
+            ("LicenseRef-us-government-public-domain", 1),
+            ("LicenseRef-provsnap-unverified", 0),
+        ),
+    )
+    bio_delta = compute_transform_delta(
+        child_snapshot_id="sha256:childbio000000",
+        child_rs=child_rs,
+        parent_snapshot_id="sha256:rootbio0000000",
+        parent_record_sets=[used_rs],
+    )
+    assert bio_delta is not None
+    bio_audit = audit_bioaffinity_rows(
+        "derived.pubchem_bioaffinity",
+        [
+            {
+                "_id": "b:1",
+                "p_activity": 7.5,
+                "activity_type": "Ki",
+                "target_resolution": "assay_single_target",
+                "source_name": "NCGC",
+                "is_chembl_duplicate": False,
+            }
+        ],
+    )
+    bio_report = InspectReport(
+        snapshot_id="sha256:childbio000000",
+        name="bio-demo",
         verdict="advisory",
         reason_codes=(),
-        lineage=(),
-        deltas=(),
-        column_profiles={},
+        lineage=(
+            LineageNode(
+                snapshot_id="sha256:rootbio0000000",
+                name="bio-demo",
+                version="1",
+                parents=(),
+                sources=("pubchem",),
+                record_sets=(used_rs, unused_rs),
+                verdict="advisory",
+                reason_codes=(),
+                retrieval_count=3,
+            ),
+            LineageNode(
+                snapshot_id="sha256:childbio000000",
+                name="bio-demo",
+                version="1",
+                parents=("sha256:rootbio0000000",),
+                sources=(),
+                record_sets=(child_rs,),
+                verdict="advisory",
+                reason_codes=(),
+                retrieval_count=0,
+            ),
+        ),
+        deltas=(bio_delta,),
+        column_profiles={
+            "derived.pubchem_bioaffinity": profile_columns(
+                [{"_id": "b:1", "p_activity": None}], ("_id", "p_activity")
+            )
+        },
         parse_audits=(),
-        bioaffinity_audits=(),
+        bioaffinity_audits=(bio_audit,),
         traces=(),
-        total_matching_rows=0,
+        total_matching_rows=1,
         truncated=False,
-        artifacts=(),
+        artifacts=(
+            ArtifactSummary(
+                url="https://pubchem.example/small",
+                raw_sha256="sha256:1111111111111111",
+                status=200,
+                size_bytes=None,
+            ),
+            ArtifactSummary(
+                url="https://pubchem.example/kib",
+                raw_sha256="sha256:2222222222222222",
+                status=200,
+                size_bytes=4096,
+            ),
+            ArtifactSummary(
+                url="https://pubchem.example/mib",
+                raw_sha256="sha256:3333333333333333",
+                status=200,
+                size_bytes=2 * 1024 * 1024,
+            ),
+        ),
     )
-    html_adv = render_html_report(advisory)
-    assert 'class="badge warn"' in html_adv
+    html_bio = render_html_report(bio_report)
+    assert 'class="badge warn"' in html_bio
+    assert "Binding-Affinity Coverage" in html_bio
+    assert "US Gov Public Domain" in html_bio
+    assert "4.0 KiB" in html_bio
+    assert "2.00 MiB" in html_bio
+    assert 'opacity="0.58"' in html_bio
