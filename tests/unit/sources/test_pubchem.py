@@ -4,7 +4,9 @@
 
 import datetime as dt
 import json
+from collections.abc import Mapping
 from importlib.resources import files
+from typing import override
 
 import pytest
 
@@ -16,7 +18,7 @@ from provsnap._core.errors import (
 from provsnap._core.licensing import read_registry
 from provsnap._core.pubchem import SourceRow
 from provsnap._core.recipe import Listed, annotation_labels
-from provsnap.sources import Pin, PlannedRequest, ResponseClass
+from provsnap.sources import Pin, PlannedRequest, ResponseClass, Retrieved
 from provsnap.sources.pubchem import PubchemAdapter
 from provsnap.sources.pubchem.adapter import (
     ANNOTATIONS,
@@ -942,3 +944,280 @@ headings = ["LogP"]
             rows_by_rs[rs] = rows_by_rs.get(rs, 0) + batch.num_rows
     assert rows_by_rs[COMPOUNDS] == 1
     assert rows_by_rs[ANNOTATIONS] == 1
+
+
+@pytest.mark.anyio
+async def test_pointer_with_num_rows_and_prefetch_reuse() -> None:
+    """`ExternalTableNumRows` pointers classify true; heading pages fetch once."""
+    assert PubchemAdapter.normalize_version == 3
+    pointer_page = json.dumps(
+        {
+            "Annotations": {
+                "Page": 1,
+                "TotalPages": 2,
+                "Annotation": [
+                    {
+                        "ANID": 10,
+                        "SourceName": "HSDB",
+                        "Data": [
+                            {
+                                "Value": {
+                                    "ExternalTableName": "epapest",
+                                    "ExternalTableNumRows": 4,
+                                }
+                            }
+                        ],
+                        "LinkedRecords": {"CID": [2244]},
+                    }
+                ],
+            }
+        }
+    ).encode()
+    page2 = json.dumps(
+        {"Annotations": {"Page": 2, "TotalPages": 2, "Annotation": []}}
+    ).encode()
+
+    parsed = parse_heading_page(pointer_page, heading="LogP", heading_type="Compound")
+    assert parsed.annotations[0].is_pointer is True
+    assert parsed.annotations[0].external_table_name == "epapest"
+
+    class _CountingContext(FakeContext):
+        def __init__(
+            self,
+            *,
+            hosts: tuple[str, ...],
+            answers: Mapping[str | tuple[str, bytes], bytes],
+        ) -> None:
+            super().__init__(hosts=hosts, answers=answers)
+            self.api_urls: list[str] = []
+
+        @override
+        async def read_api(
+            self,
+            request: PlannedRequest | str,
+            *,
+            body: bytes | None = None,
+            content_type: str | None = None,
+        ) -> Retrieved:
+            url = request.url if isinstance(request, PlannedRequest) else request
+            self.api_urls.append(url)
+            return await super().read_api(request, body=body, content_type=content_type)
+
+    source_whole = Scenario.source_from_recipe(
+        PubchemAdapter,
+        """\
+name = "prefetch-reuse"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+headings = ["LogP"]
+""",
+    )
+    ctx = _CountingContext(
+        hosts=PubchemAdapter.hosts,
+        answers={
+            SOURCE_TABLE_URL: SOURCE_TABLE_CSV,
+            HEADINGS_LIST_URL: HEADINGS_JSON,
+            heading_page_url("LogP", "Compound", 1): pointer_page,
+            heading_page_url("LogP", "Compound", 2): page2,
+            (COMPOUND_DATES_URL, compound_batch_body(("2244",))): json.dumps(
+                {
+                    "InformationList": {
+                        "Information": [
+                            {
+                                "CID": 2244,
+                                "CreationDate": {"Year": 2005, "Month": 3, "Day": 25},
+                            }
+                        ]
+                    }
+                }
+            ).encode(),
+            (
+                COMPOUND_PROPERTY_URL,
+                compound_batch_body(("2244",)),
+            ): COMPOUNDS_CSV_SAMPLE,
+        },
+    )
+    adapter = PubchemAdapter()
+    pin = Pin(kind="rolling", as_of=None, release=None)
+    plan = await adapter.plan(ctx, source_whole, pin)
+    fetched = await adapter.fetch(ctx, plan)
+    assert len(fetched) == len(plan.requests)
+    # Each heading page URL must be fetched once total across plan() + fetch().
+    p1_url = heading_page_url("LogP", "Compound", 1)
+    p2_url = heading_page_url("LogP", "Compound", 2)
+    assert ctx.api_urls.count(p1_url) == 1
+    assert ctx.api_urls.count(p2_url) == 1
+
+
+def test_shipped_registry_covers_2026_12_09_pubchem_depositors() -> None:
+    """Expanded `registry.toml` assigns verified licenses and leaves unlisted safe."""
+    from provsnap._core.licensing import UNVERIFIED, assign_license  # noqa: PLC0415
+
+    raw = files("provsnap").joinpath("licenses", "registry.toml").read_bytes()
+    registry, _ = read_registry(raw)
+    assert registry.version == "2026-12-09"
+    expected = {
+        "25955": "CC0-1.0",
+        "12011": "CC0-1.0",
+        "ChEBI": "CC-BY-4.0",
+        "LipidMAPS": "CC-BY-4.0",
+        "30850": "CC-BY-4.0",
+        "15308": "CC-BY-SA-4.0",
+        "26953": "CC-BY-NC-4.0",
+        "28620": "CC-BY-NC-ND-4.0",
+        "14181": "CC-BY-NC-SA-3.0-IGO",
+        "24595": "CC-BY-NC-SA-3.0-IGO",
+        "11943": "LicenseRef-us-government-public-domain",
+        "11941": "LicenseRef-us-government-public-domain",
+        "23224": "LicenseRef-us-government-public-domain",
+        "26841": "LicenseRef-us-government-public-domain",
+        "27179": "LicenseRef-us-government-public-domain",
+        "NIST": UNVERIFIED,
+        "11944": UNVERIFIED,
+    }
+    for dsn, lic in expected.items():
+        for rs in (ANNOTATIONS, "pubchem.annotation_compound_links"):
+            assigned = assign_license(registry, rs, [{"source_dsn": dsn}])
+            assert assigned.license == lic, (rs, dsn)
+
+
+def test_assay_summary_and_csv_preserve_experimental_and_result_metadata() -> None:
+    """Assay summary and CSV parsers preserve experimental and TID metadata."""
+    from provsnap.sources.pubchem.responses import (  # noqa: PLC0415
+        parse_assay_csv,
+        parse_assay_summaries,
+    )
+
+    summary_bytes = json.dumps(
+        {
+            "AssaySummaries": {
+                "AssaySummary": [
+                    {
+                        "AID": 1798641,
+                        "SourceName": "BindingDB",
+                        "SourceID": "BindingDB_2930_1",
+                        "Name": "CA Inhibition Assay",
+                        "Method": "confirmatory",
+                        "Version": 3,
+                        "Revision": 1,
+                        "HasScore": False,
+                        "NumberOfTIDs": 6,
+                        "SIDCountAll": 11,
+                        "CIDCountAll": 11,
+                        "CIDCountActive": 10,
+                        "Description": [
+                            "Stopped-flow CO2 hydration.",
+                            "Phenol red 557 nm.",
+                        ],
+                        "Protocol": ["1. Buffer pH 7.4", "2. Incubate 15 min"],
+                        "Comment": ["Active threshold <= 10 uM."],
+                        "LastDataChange": {"Year": 2024, "Month": 5, "Day": 1},
+                        "Target": [{"Accession": "P00915", "Name": "CA1"}],
+                    }
+                ]
+            }
+        }
+    ).encode("utf-8")
+    summaries = parse_assay_summaries(summary_bytes)
+    s = summaries["1798641"]
+    assert s.source_id == "BindingDB_2930_1"
+    assert s.description == "Stopped-flow CO2 hydration.\nPhenol red 557 nm."
+    assert s.protocol == "1. Buffer pH 7.4\n2. Incubate 15 min"
+    assert s.comment == "Active threshold <= 10 uM."
+    assert s.has_score is False
+    assert s.number_of_tids == 6
+    assert s.cid_count == 11
+    assert s.active_cid_count == 10
+
+    csv_bytes = (
+        b"PUBCHEM_RESULT_TAG,PUBCHEM_SID,PUBCHEM_CID,PUBCHEM_EXT_DATASOURCE_SMILES,"
+        b"PUBCHEM_ACTIVITY_OUTCOME,PUBCHEM_ACTIVITY_SCORE,PUBCHEM_ACTIVITY_URL,"
+        b"PUBCHEM_ASSAYDATA_COMMENT,Standard Type,PubChem Standard Value,Ki,"
+        b"Target Accession(s)\n"
+        b"RESULT_TYPE,,,,,,,,STRING,FLOAT,FLOAT,TARGET_NCBI_PROTEIN_ACCESSION\n"
+        b"RESULT_DESCR,,,,,,,,Standardized type,uM value,Raw Ki,Target acc\n"
+        b"RESULT_UNIT,,,,,,,,,MICROMOLAR,NANOMOLAR,\n"
+        b"RESULT_IS_ACTIVE_CONCENTRATION,,,,,,,,,1,,\n"
+        b"1,56464634,1983,CC(=O)Nc1ccc(O)cc1,Active,80,https://bindingdb.org/x,"
+        b"ok,Ki,10.2,10200,P00915\n"
+    )
+    rows, links = parse_assay_csv(csv_bytes, aid="1798641", version=3, revision=1)
+    assert len(rows) == 1
+    assert len(links) == 1
+    row = rows[0]
+    assert row.depositor_smiles == "CC(=O)Nc1ccc(O)cc1"
+    assert row.activity_url == "https://bindingdb.org/x"
+    meta = json.loads(row.result_metadata)
+    assert meta["PubChem Standard Value"]["unit"] == "MICROMOLAR"
+    assert meta["PubChem Standard Value"]["is_active_concentration"] == "1"
+    assert meta["Ki"]["unit"] == "NANOMOLAR"
+    assert meta["Target Accession(s)"]["type"] == "TARGET_NCBI_PROTEIN_ACCESSION"
+
+
+@pytest.mark.anyio
+async def test_assay_direct_dsn_resolution() -> None:
+    """BioAssays whose summary `SourceName` is already a listed DSN resolve to it."""
+    source_table = (
+        b"Source Name,DSN\n"
+        b"National Center for Advancing Translational Sciences (NCATS),NCGC\n"
+        b"EPA ToxCast,30476\n"
+    )
+    summary_json = json.dumps(
+        {
+            "AssaySummaries": {
+                "AssaySummary": [
+                    {
+                        "AID": 1727,
+                        "Version": 1,
+                        "Revision": 1,
+                        "SourceName": "NCGC",
+                        "Name": "EGFR confirmation",
+                        "LastDataChange": {"Year": 2024, "Month": 5, "Day": 1},
+                        "Target": [{"Accession": "P00533", "Name": "EGFR"}],
+                    }
+                ]
+            }
+        }
+    ).encode("utf-8")
+    assay_csv = (
+        b"PUBCHEM_RESULT_TAG,PUBCHEM_SID,PUBCHEM_CID,PUBCHEM_ACTIVITY_OUTCOME,"
+        b"PUBCHEM_ACTIVITY_SCORE,Potency\n"
+        b"RESULT_TYPE,,,,,FLOAT\n"
+        b"RESULT_UNIT,,,,,MICROMOLAR\n"
+        b"1,100,2244,Active,80,1.5\n"
+    )
+    source = Scenario.source_from_recipe(
+        PubchemAdapter,
+        """\
+name = "ncgc-direct-dsn"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select.assays]
+ids = ["1727"]
+""",
+    )
+    ctx = FakeContext(
+        hosts=PubchemAdapter.hosts,
+        answers={
+            SOURCE_TABLE_URL: source_table,
+            assay_summary_url(("1727",)): summary_json,
+            assay_csv_url("1727", 1, 1): assay_csv,
+        },
+    )
+    adapter = PubchemAdapter()
+    pin = Pin(kind="rolling", as_of=None, release=None)
+    plan = await adapter.plan(ctx, source, pin)
+    fetched = await adapter.fetch(ctx, plan)
+    seen_dsns: list[str | None] = []
+    for item in fetched:
+        async for rs, batch in adapter.normalize(ctx, source, item):
+            if rs == BIOACTIVITIES:
+                seen_dsns.extend(batch.column("source_dsn").to_pylist())
+    assert seen_dsns == ["NCGC"]

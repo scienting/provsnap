@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" width="900" height="220" role="img" aria-labelledby="banner-title banner-desc">
   <title id="banner-title">provsnap by Scienting</title>
-  <desc id="banner-desc">Minimalist light computation-pad banner for provsnap: hash-pinned, license-audited lockfiles for biomedical and scientific datasets.</desc>
+  <desc id="banner-desc">Minimalist light computation-pad banner for provsnap: rebuild, verify, and cite the exact datasets behind your scientific results.</desc>
 
   <defs>
     <style>
@@ -29,7 +29,7 @@
   <!-- Left typographic lockup -->
   <g transform="translate(40, 122)">
     <text x="0" y="0" class="mono" font-size="56" font-weight="700" letter-spacing="-1.8" fill="#17221B">provsnap</text>
-    <text x="2" y="38" class="sans" font-size="18" font-weight="500" fill="#46564B">Hash-pinned, license-audited lockfiles for scientific datasets.</text>
+    <text x="2" y="38" class="sans" font-size="18" font-weight="500" fill="#46564B">Rebuild, verify, and cite the exact datasets behind your scientific results.</text>
     <text x="2" y="68" class="mono" font-size="13" font-weight="700" fill="#256B3C">RFC 8785 / 6962 Merkle  ·  Audited SPDX  ·  Zero-host  ·  Croissant 1.1</text>
   </g>
 

@@ -1,0 +1,18 @@
+name = "pubchem-admet-starter"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+record_sets = ["compounds", "annotations", "annotation_compound_links"]
+
+[source.select.compounds]
+ids = ["2244", "3672", "2519", "1983"]
+headings = [
+  { heading = "LogP", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+  { heading = "Solubility", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+  { heading = "Dissociation Constants", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+  { heading = "Vapor Pressure", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+  { heading = "Non-Human Toxicity Values", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+]

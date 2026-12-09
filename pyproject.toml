@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "provsnap"
-description = "Hash-pinned lockfiles for biomedical and scientific data"
+description = "Rebuild, verify, and cite the exact datasets behind your scientific results"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"

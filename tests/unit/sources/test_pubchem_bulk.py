@@ -21,7 +21,11 @@ from provsnap.sources.pubchem.adapter import (
 from provsnap.sources.pubchem.bulk import (
     BIOACTIVITIES_TSV_URL,
     parse_bioactivities_tsv,
+    parse_bioassays_tsv,
     parse_cid_dates,
+    parse_cid_inchikey,
+    parse_cid_smiles,
+    parse_cid_synonyms,
     parse_sdf_compounds,
     sdf_chunk_url,
     verify_ncbi_md5,
@@ -83,17 +87,49 @@ BSYNRYMUTXBXSQ-UHFFFAOYSA-N
 > <PUBCHEM_HEAVY_ATOM_COUNT>
 13
 
+> <PUBCHEM_IUPAC_NAME>
+2-acetyloxybenzoic acid
+
+> <PUBCHEM_MONOISOTOPIC_WEIGHT>
+180.04225873
+
+> <PUBCHEM_ISOTOPIC_ATOM_COUNT>
+0
+
+> <PUBCHEM_ATOM_DEF_STEREO_COUNT>
+0
+
+> <PUBCHEM_ATOM_UDEF_STEREO_COUNT>
+0
+
+> <PUBCHEM_BOND_DEF_STEREO_COUNT>
+0
+
+> <PUBCHEM_BOND_UDEF_STEREO_COUNT>
+0
+
+> <PUBCHEM_COMPONENT_COUNT>
+1
+
+> <PUBCHEM_CACTVS_SUBSKEYS>
+AAADccBwOAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAABAAAAGgAACAAADASAmAAyDoAABgCIAiDSCAACCAAkIAAIiAEGCMgMJzaENRqCe2Cl4BEIuYeIyCCOAAAAAAAIAAAAAAAAABAAAAAAAAAAAA==
+
 $$$$
 """
 
 SAMPLE_API_CSV = (
     b"CID,MolecularFormula,MolecularWeight,SMILES,ConnectivitySMILES,InChI,"
     b"InChIKey,ExactMass,XLogP,TPSA,Complexity,Charge,HBondDonorCount,"
-    b"HBondAcceptorCount,RotatableBondCount,HeavyAtomCount\n"
+    b"HBondAcceptorCount,RotatableBondCount,HeavyAtomCount,IUPACName,"
+    b"MonoisotopicMass,IsotopeAtomCount,DefinedAtomStereoCount,"
+    b"UndefinedAtomStereoCount,DefinedBondStereoCount,"
+    b"UndefinedBondStereoCount,CovalentUnitCount,Fingerprint2D\n"
     b'2244,"C9H8O4","180.16","CC(=O)OC1=CC=CC=C1C(=O)O",'
     b'"CC(=O)OC1=CC=CC=C1C(=O)O",'
     b'"InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)",'
-    b'"BSYNRYMUTXBXSQ-UHFFFAOYSA-N","180.04225873",1.2,63.6,212.5,0,1,4,3,13\n'
+    b'"BSYNRYMUTXBXSQ-UHFFFAOYSA-N","180.04225873",1.2,63.6,212.5,0,1,4,3,13,'
+    b'"2-acetyloxybenzoic acid","180.04225873",0,0,0,0,0,1,'
+    b'"AAADccBwOAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAABAAAAGgAACAAADASAmAAyDoAABgCIAiDSCAACCAAkIAAIiAEGCMgMJzaENRqCe2Cl4BEIuYeIyCCOAAAAAAAIAAAAAAAAABAAAAAAAAAAAA=="\n'
 )
 
 SAMPLE_CID_DATES = b"2244\t2004-09-16\n3672\t2004-09-16\n"
@@ -115,6 +151,9 @@ def test_cross_path_api_and_bulk_sdf_give_identical_compound_root() -> None:
     bulk_dates: dict[str, dt.date | None] = dict(bulk_dates_raw)
 
     assert bulk_rows == api_rows
+    assert bulk_rows["2244"].iupac_name == "2-acetyloxybenzoic acid"
+    assert bulk_rows["2244"].covalent_unit_count == 1
+    assert bulk_rows["2244"].fingerprint_2d is not None
     assert bulk_dates == api_dates
 
     desc = PubchemAdapter.record_sets[COMPOUNDS].description
@@ -186,6 +225,30 @@ def test_bioactivities_tsv_parser_and_bounds() -> None:
     assert rows[0].activity_value_um == 0.5
     assert rows[0].target_accession == "P00533"
 
+    # Also verify live NCBI `bioactivities.tsv.gz` column names (ADR 0102).
+    ncbi_tsv = (
+        b"AID\tSID\tSID Group\tCID\tActivity Outcome\tActivity Name\t"
+        b"Activity Qualifier\tActivity Value\tActivity Unit\tProtein Accession\t"
+        b"Gene ID\tTarget TaxID\tPMID\n"
+        b"425\t24805909\t114399\t1800867\tActive\tIC50\t=\t78.7\tuM\t"
+        b"NP_446335\t116663\t10116\t25383627\n"
+        b"425\t24805910\t114400\t1800868\tActive\tKi\t=\t500\tnM\t"
+        b"P00533\t1956\t9606\t\n"
+    )
+    ncbi_rows = parse_bioactivities_tsv(
+        [gzip.compress(ncbi_tsv)], wanted_aids=frozenset({"425"})
+    )
+    assert len(ncbi_rows) == 2
+    assert ncbi_rows[0].activity_value_um == 78.7
+    assert ncbi_rows[0].activity_unit == "uM"
+    assert ncbi_rows[0].sid_group == "114399"
+    assert ncbi_rows[0].pmid == "25383627"
+    assert ncbi_rows[0].target_accession == "NP_446335"
+    assert ncbi_rows[0].target_gene_id == "116663"
+    assert ncbi_rows[0].tax_id == "10116"
+    assert ncbi_rows[1].activity_unit == "nM"
+    assert ncbi_rows[1].activity_value_um == pytest.approx(0.5)
+
     with pytest.raises(UpstreamError, match="maximum length"):
         parse_bioactivities_tsv(
             [b"AID\tSID\tCID\tActivity Outcome\n" + b"1" * 200 + b"\n"],
@@ -246,3 +309,68 @@ ids = ["1000"]
         omitted={},
     )
     assert await check_adapter(PubchemAdapter, scenario) == []
+
+
+def test_bioassays_catalog_and_compound_extras_parsers() -> None:
+    """`parse_bioassays_tsv` and Compound/Extras parsers stream and filter cleanly."""
+    catalog_tsv = (
+        b"AID\tBioAssay Name\tDeposit Date\tModify Date\tSource Name\tSource ID\t"
+        b"Substance Type\tOutcome Type\tProject Category\tBioAssay Group\t"
+        b"BioAssay Types\tProtein Accessions\tUniProts IDs\tGene IDs\tTarget TaxIDs\t"
+        b"Taxonomy IDs\tCell IDs\tNumber of Tested SIDs\tNumber of Active SIDs\t"
+        b"Number of Tested CIDs\tNumber of Active CIDs\n"
+        b"1798641\tCA Inhibition\t20200105\t20240501\tBindingDB\tBDB_1\t"
+        b"small-molecule\tConfirmatory\tLiterature\t\tBiochemical\tP00915;P00918\t"
+        b"P00915;P00918\t759;760\t9606\t9606\t\t11\t10\t11\t10\n"
+        b"1\tNCI-60\t20040815\t20260710\tDTP/NCI\tNCI_1\tsmall-molecule\t"
+        b"Confirmatory\tOther\tNCI-60\t\t\t\t\t\t\t4007\t57568\t3596\t55532\t3370\n"
+    )
+    gz = gzip.compress(catalog_tsv)
+    all_rows = parse_bioassays_tsv([gz])
+    assert len(all_rows) == 2
+    assert all_rows[0].aid == "1798641"
+    assert all_rows[0].deposit_date == dt.date(2020, 1, 5)
+    assert all_rows[0].uniprot_ids == ("P00915", "P00918")
+    assert all_rows[0].tested_cid_count == 11
+    assert all_rows[1].cell_ids == ("4007",)
+
+    assert len(parse_bioassays_tsv([gz], wanted_aids=frozenset({"1"}))) == 1
+    assert len(parse_bioassays_tsv([gz], wanted_sources=frozenset({"BindingDB"}))) == 1
+    assert len(parse_bioassays_tsv([gz], wanted_uniprots=frozenset({"P00915"}))) == 1
+    assert len(parse_bioassays_tsv([gz], wanted_gene_ids=frozenset({"759"}))) == 1
+    assert len(parse_bioassays_tsv([gz], wanted_tax_ids=frozenset({"9606"}))) == 1
+
+    with pytest.raises(UpstreamError, match="empty"):
+        parse_bioassays_tsv([])
+    with pytest.raises(UpstreamError, match="required columns"):
+        parse_bioassays_tsv([b"AID\tOther\n1\tx\n"])
+
+    smiles_map = parse_cid_smiles(
+        [
+            gzip.compress(
+                b"2244\tCC(=O)Oc1ccccc1C(=O)O\n3672\tCC(C)Cc1ccc(C(C)C(=O)O)cc1\n"
+            )
+        ],
+        wanted_cids=frozenset({"2244"}),
+    )
+    assert smiles_map == {"2244": "CC(=O)Oc1ccccc1C(=O)O"}
+
+    inchi_map = parse_cid_inchikey(
+        [b"2244\tInChI=1S/C9H8O4\tBSYNRYMUTXBXSQ-UHFFFAOYSA-N\n"],
+        wanted_cids=frozenset({"2244"}),
+    )
+    assert inchi_map == {"2244": ("InChI=1S/C9H8O4", "BSYNRYMUTXBXSQ-UHFFFAOYSA-N")}
+
+    syn_map = parse_cid_synonyms(
+        [b"2244\tAspirin\n2244\tAcetylsalicylic acid\n2244\tASA\n"],
+        wanted_cids=frozenset({"2244"}),
+        max_per_cid=2,
+    )
+    assert syn_map == {"2244": ("Aspirin", "Acetylsalicylic acid")}
+
+    with pytest.raises(UpstreamError, match="malformed"):
+        parse_cid_smiles([b"badline\n"])
+    with pytest.raises(UpstreamError, match="malformed"):
+        parse_cid_inchikey([b"2244\tonly-two\n"])
+    with pytest.raises(UpstreamError, match="malformed"):
+        parse_cid_synonyms([b"notanint\tAspirin\n"])

@@ -253,6 +253,9 @@ class HeadingPage:
     annotations: tuple[RawAnnotation, ...]
 
 
+_POINTER_KEYS: Final = frozenset({"ExternalTableName", "ExternalTableNumRows"})
+
+
 def _extract_values(items: Sequence[object], what: str) -> tuple[str, str | None, bool]:
     values: list[JsonValue] = []
     external_table: str | None = None
@@ -267,7 +270,7 @@ def _extract_values(items: Sequence[object], what: str) -> tuple[str, str | None
         ext = val_map.get("ExternalTableName")
         if type(ext) is str and ext and external_table is None:
             external_table = ext
-        if keys != {"ExternalTableName"}:
+        if "ExternalTableName" not in keys or not (keys <= _POINTER_KEYS):
             all_pointer = False
         values.append(_as_json_value(val_map))
     if not values:
@@ -506,6 +509,15 @@ class CompoundRow:
     h_bond_acceptor_count: int | None
     rotatable_bond_count: int | None
     heavy_atom_count: int | None
+    iupac_name: str | None = None
+    monoisotopic_mass: str | None = None
+    isotope_atom_count: int | None = None
+    defined_atom_stereo_count: int | None = None
+    undefined_atom_stereo_count: int | None = None
+    defined_bond_stereo_count: int | None = None
+    undefined_bond_stereo_count: int | None = None
+    covalent_unit_count: int | None = None
+    fingerprint_2d: str | None = None
 
 
 def _opt_csv_str(row: Mapping[str, str | None], col: str) -> str | None:
@@ -600,6 +612,15 @@ def parse_compounds_csv(raw: bytes) -> dict[str, CompoundRow]:
             h_bond_acceptor_count=_opt_csv_int(entry, "HBondAcceptorCount"),
             rotatable_bond_count=_opt_csv_int(entry, "RotatableBondCount"),
             heavy_atom_count=_opt_csv_int(entry, "HeavyAtomCount"),
+            iupac_name=_opt_csv_str(entry, "IUPACName"),
+            monoisotopic_mass=_opt_csv_str(entry, "MonoisotopicMass"),
+            isotope_atom_count=_opt_csv_int(entry, "IsotopeAtomCount"),
+            defined_atom_stereo_count=_opt_csv_int(entry, "DefinedAtomStereoCount"),
+            undefined_atom_stereo_count=_opt_csv_int(entry, "UndefinedAtomStereoCount"),
+            defined_bond_stereo_count=_opt_csv_int(entry, "DefinedBondStereoCount"),
+            undefined_bond_stereo_count=_opt_csv_int(entry, "UndefinedBondStereoCount"),
+            covalent_unit_count=_opt_csv_int(entry, "CovalentUnitCount"),
+            fingerprint_2d=_opt_csv_str(entry, "Fingerprint2D"),
         )
     return rows
 
@@ -655,6 +676,39 @@ class AssaySummary:
     sid_count: int
     last_data_change: dt.date | None
     targets: tuple[AssayTarget, ...]
+    source_id: str | None = None
+    description: str | None = None
+    protocol: str | None = None
+    comment: str | None = None
+    has_score: bool | None = None
+    number_of_tids: int | None = None
+    cid_count: int | None = None
+    active_cid_count: int | None = None
+
+
+def _opt_text_block(value: object, what: str) -> str | None:
+    if value is None:
+        return None
+    if type(value) is str:
+        text = value.strip()
+        return text or None
+    if isinstance(value, list):
+        parts: list[str] = []
+        for item in value:
+            if type(item) is not str:
+                msg = f"PubChem {what} entries must be strings"
+                raise UpstreamError(msg)
+            parts.append(item)
+        joined = "\n".join(parts).strip()
+        return joined or None
+    msg = f"PubChem {what} must be a string or list of strings"
+    raise UpstreamError(msg)
+
+
+def _opt_nonneg_int(value: object) -> int | None:
+    if type(value) is int and value >= 0:
+        return value
+    return None
 
 
 def parse_assay_summaries(raw: bytes) -> dict[str, AssaySummary]:
@@ -692,6 +746,8 @@ def parse_assay_summaries(raw: bytes) -> dict[str, AssaySummary]:
         sid_count = (
             sid_count_val if type(sid_count_val) is int and sid_count_val >= 0 else 0
         )
+        has_score_val = obj.get("HasScore")
+        has_score = has_score_val if type(has_score_val) is bool else None
         raw_targets = obj.get("Target", [])
         targets: list[AssayTarget] = []
         seen_accessions: set[str] = set()
@@ -719,6 +775,16 @@ def parse_assay_summaries(raw: bytes) -> dict[str, AssaySummary]:
                 obj.get("LastDataChange"), "AssaySummary.LastDataChange"
             ),
             targets=tuple(targets),
+            source_id=_opt_str(obj.get("SourceID"), "AssaySummary.SourceID"),
+            description=_opt_text_block(
+                obj.get("Description"), "AssaySummary.Description"
+            ),
+            protocol=_opt_text_block(obj.get("Protocol"), "AssaySummary.Protocol"),
+            comment=_opt_text_block(obj.get("Comment"), "AssaySummary.Comment"),
+            has_score=has_score,
+            number_of_tids=_opt_nonneg_int(obj.get("NumberOfTIDs")),
+            cid_count=_opt_nonneg_int(obj.get("CIDCountAll")),
+            active_cid_count=_opt_nonneg_int(obj.get("CIDCountActive")),
         )
     return summaries
 
@@ -762,6 +828,9 @@ class BioactivityRow:
     activity_score: int | None
     comment: str | None
     result_values: str
+    depositor_smiles: str | None = None
+    activity_url: str | None = None
+    result_metadata: str = "{}"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -776,13 +845,38 @@ class BioactivityCompoundLink:
     cid: str
 
 
-def _parse_assay_row(
+_RESULT_METADATA_KEYS: Final[Mapping[str, str]] = {
+    "RESULT_TYPE": "type",
+    "RESULT_DESCR": "descr",
+    "RESULT_UNIT": "unit",
+    "RESULT_IS_ACTIVE_CONCENTRATION": "is_active_concentration",
+    "RESULT_IS_ACTIVE_CONCENTRATION_QUALIFIER": "is_active_concentration_qualifier",
+}
+
+
+def _record_result_metadata(
+    tag_raw: str,
+    entry: Mapping[str, str | None],
+    result_columns: Sequence[str],
+    meta_by_col: dict[str, dict[str, JsonValue]],
+) -> None:
+    meta_key = _RESULT_METADATA_KEYS.get(tag_raw)
+    if meta_key is None:
+        return
+    for col in result_columns:
+        val = entry.get(col)
+        if val is not None and val != "":
+            meta_by_col.setdefault(col, {})[meta_key] = val
+
+
+def _parse_assay_row(  # noqa: PLR0913 - assay row parameters
     entry: Mapping[str, str | None],
     result_columns: Sequence[str],
     *,
     aid: str,
     version: int,
     revision: int,
+    result_metadata: str,
 ) -> tuple[BioactivityRow, BioactivityCompoundLink | None] | None:
     tag_raw = (entry.get("PUBCHEM_RESULT_TAG") or "").strip()
     if not tag_raw or tag_raw.startswith("RESULT_"):
@@ -811,6 +905,9 @@ def _parse_assay_row(
         activity_score=score,
         comment=_opt_csv_str(entry, "PUBCHEM_ASSAYDATA_COMMENT"),
         result_values=canonical_json(result_map).decode("utf-8"),
+        depositor_smiles=_opt_csv_str(entry, "PUBCHEM_EXT_DATASOURCE_SMILES"),
+        activity_url=_opt_csv_str(entry, "PUBCHEM_ACTIVITY_URL"),
+        result_metadata=result_metadata,
     )
     cid_raw = (entry.get("PUBCHEM_CID") or "").strip()
     link = (
@@ -833,8 +930,11 @@ def parse_assay_csv(
 ) -> tuple[tuple[BioactivityRow, ...], tuple[BioactivityCompoundLink, ...]]:
     """Parse a version-pinned PUG-REST full BioAssay CSV page.
 
-    Skips `RESULT_*` metadata header rows and preserves every nonempty
-    depositor result column verbatim as canonical JSON in `result_values`.
+    Captures `RESULT_*` metadata header rows (`RESULT_TYPE`, `RESULT_UNIT`,
+    `RESULT_DESCR`, `RESULT_IS_ACTIVE_CONCENTRATION`, and
+    `RESULT_IS_ACTIVE_CONCENTRATION_QUALIFIER`) as canonical JSON in
+    `result_metadata`, and preserves every nonempty depositor result column
+    verbatim as canonical JSON in `result_values`.
 
     Args:
         raw: Response body bytes.
@@ -856,13 +956,32 @@ def parse_assay_csv(
         msg = "PubChem BioAssay CSV lacks required PUBCHEM_RESULT_TAG or PUBCHEM_SID"
         raise UpstreamError(msg)
     result_columns = [col for col in fieldnames if col not in _ASSAY_FIXED_COLUMNS]
+    meta_by_col: dict[str, dict[str, JsonValue]] = {}
+    data_entries: list[Mapping[str, str | None]] = []
+    for entry in reader:
+        tag_raw = (entry.get("PUBCHEM_RESULT_TAG") or "").strip()
+        if not tag_raw:
+            continue
+        if tag_raw.startswith("RESULT_"):
+            _record_result_metadata(tag_raw, entry, result_columns, meta_by_col)
+            continue
+        data_entries.append(entry)
+    meta_json_obj: dict[str, JsonValue] = {
+        col: meta_by_col[col] for col in sorted(meta_by_col)
+    }
+    result_metadata = canonical_json(meta_json_obj).decode("utf-8")
     rows: list[BioactivityRow] = []
     links: list[BioactivityCompoundLink] = []
-    for entry in reader:
+    for entry in data_entries:
         parsed = _parse_assay_row(
-            entry, result_columns, aid=aid, version=version, revision=revision
+            entry,
+            result_columns,
+            aid=aid,
+            version=version,
+            revision=revision,
+            result_metadata=result_metadata,
         )
-        if parsed is None:
+        if parsed is None:  # pragma: no cover - filtered above
             continue
         row, link = parsed
         rows.append(row)

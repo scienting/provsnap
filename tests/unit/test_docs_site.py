@@ -9,21 +9,30 @@ that names the project or its owner in the third person fails too.
 """
 
 import importlib.util
+import io
+import json
 import re
 import tomllib
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
+import pyarrow.parquet as pq
 import pytest
 
 import provsnap
+from provsnap._core.licensing import read_registry
 from provsnap._core.recipe import (
     AdapterDeclarations,
+    AnnotationLabels,
     Listed,
     SourceRow,
+    annotation_labels,
     normalize_recipe,
     parse_recipe,
 )
+from provsnap.cli.app import run as cli_run
+from provsnap.cli.output import Printer
 from provsnap.sources.chembl import ChemblAdapter
 from provsnap.sources.fixture import FixtureAdapter
 from provsnap.sources.huggingface import HuggingfaceAdapter
@@ -140,6 +149,12 @@ def test_the_documentation_speaks_as_we() -> None:
     assert found == []
 
 
+def _shipped_annotation_labels() -> AnnotationLabels:
+    reg_bytes = (ROOT / "src" / "provsnap" / "licenses" / "registry.toml").read_bytes()
+    registry, reference = read_registry(reg_bytes)
+    return annotation_labels(registry, reference)
+
+
 def test_every_recipe_example_in_user_guides_normalizes() -> None:
     """Every TOML recipe block in user guides parses and normalizes cleanly."""
     declared = {}
@@ -157,15 +172,25 @@ def test_every_recipe_example_in_user_guides_normalizes() -> None:
         chembl_src_ids=("1", "37"),
         pubchem_sources=(
             SourceRow(dsn="11933", name="Hazardous Substances Data Bank (HSDB)"),
+            SourceRow(dsn="30850", name="SangsterLogP"),
+            SourceRow(dsn="ChEMBL", name="ChEMBL"),
+            SourceRow(dsn="15308", name="DrugCentral"),
+            SourceRow(dsn="23819", name="NORMAN Suspect List Exchange"),
+            SourceRow(dsn="24584", name="FDA Liver Toxicity Knowledge Base (LTKB)"),
+            SourceRow(dsn="BindingDB", name="BindingDB"),
+            SourceRow(dsn="12011", name="Protein Data Bank in Europe (PDBe)"),
         ),
     )
+    labels = _shipped_annotation_labels()
     guides = [DOCS / "quickstart.md", *sorted((DOCS / "guides").glob("*.md"))]
     toml_block = re.compile(r"```toml\n(.*?)```", re.DOTALL)
     checked = 0
     for guide in guides:
         for match in toml_block.finditer(guide.read_text(encoding="utf-8")):
             recipe = parse_recipe(match.group(1).encode("utf-8"))
-            normalize_recipe(recipe, {}, declared=declared, listed=listed)
+            normalize_recipe(
+                recipe, {}, labels=labels, declared=declared, listed=listed
+            )
             checked += 1
     assert checked >= 5
 
@@ -195,14 +220,22 @@ def test_every_starter_recipe_in_examples_normalizes_and_fixture_runs(
         chembl_src_ids=("1", "37"),
         pubchem_sources=(
             SourceRow(dsn="11933", name="Hazardous Substances Data Bank (HSDB)"),
+            SourceRow(dsn="30850", name="SangsterLogP"),
+            SourceRow(dsn="ChEMBL", name="ChEMBL"),
+            SourceRow(dsn="15308", name="DrugCentral"),
+            SourceRow(dsn="23819", name="NORMAN Suspect List Exchange"),
+            SourceRow(dsn="24584", name="FDA Liver Toxicity Knowledge Base (LTKB)"),
+            SourceRow(dsn="BindingDB", name="BindingDB"),
+            SourceRow(dsn="12011", name="Protein Data Bank in Europe (PDBe)"),
         ),
     )
+    labels = _shipped_annotation_labels()
     examples_dir = ROOT / "examples"
     recipes = sorted(examples_dir.glob("*.toml"))
     assert len(recipes) >= 6
     for recipe_path in recipes:
         recipe = parse_recipe(recipe_path.read_bytes())
-        normalize_recipe(recipe, {}, declared=declared, listed=listed)
+        normalize_recipe(recipe, {}, labels=labels, declared=declared, listed=listed)
 
     monkeypatch.setenv("PROVSNAP_HOME", str(tmp_path / "store"))
     monkeypatch.setenv("PROVSNAP_HOST_LOCKS", str(tmp_path / "host-locks"))
@@ -226,3 +259,104 @@ def test_every_starter_recipe_in_examples_normalizes_and_fixture_runs(
     summary = module.run_walkthrough(tmp_path / "walkthrough")
     assert summary["snapshot_id"] == locked.snapshot_id
     assert summary["synced_source"] == "bundle"
+
+
+def test_offline_pubchem_example_bundle_syncs_derives_and_inspects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Committed `examples/offline-pubchem/` is strictly public-domain and runnable."""
+    demo_dir = ROOT / "examples" / "offline-pubchem"
+    recipe_path = demo_dir / "recipe.toml"
+    raw_lock = demo_dir / "raw.lock"
+    bundle_zip = demo_dir / "raw.bundle.zip"
+
+    # 1. Recipe normalizes cleanly using license labels (no depositor hardcoding).
+    recipe = parse_recipe(recipe_path.read_bytes())
+    normalize_recipe(recipe, {}, labels=_shipped_annotation_labels())
+
+    # 2. Bundle holds zero raw HTTP blobs and strictly public-domain Parquet rows.
+    allowed = {"CC0-1.0", "LicenseRef-us-government-public-domain"}
+    with zipfile.ZipFile(bundle_zip) as zf:
+        names = zf.namelist()
+        assert not any(name.startswith("blobs/") for name in names)
+        for name in names:
+            if name.endswith(".parquet"):
+                pf = pq.ParquetFile(
+                    io.BytesIO(zf.read(name)),
+                    pre_buffer=False,
+                    page_checksum_verification=True,
+                )
+                for batch in pf.iter_batches(use_threads=False):
+                    assert set(batch.column("_license").to_pylist()).issubset(allowed)
+
+    # 3. Sync, verify, derive, inspect with HTML output, and export offline.
+    monkeypatch.setenv("PROVSNAP_HOME", str(tmp_path / "store"))
+    monkeypatch.setenv("PROVSNAP_HOST_LOCKS", str(tmp_path / "host-locks"))
+
+    synced = provsnap.sync(raw_lock, from_bundle=bundle_zip)
+    assert synced.source == "bundle"
+    assert provsnap.verify(raw_lock).ok
+    assert provsnap.licenses(raw_lock).verdict == "ok"
+
+    ann_lock = tmp_path / "ann.lock"
+    provsnap.derive(
+        raw_lock,
+        transform="pubchem_compound_annotations",
+        output=ann_lock,
+    )
+    bio_lock = tmp_path / "bio.lock"
+    provsnap.derive(
+        raw_lock,
+        transform="pubchem_bioaffinity_table",
+        output=bio_lock,
+    )
+
+    env = {
+        "PROVSNAP_HOME": str(tmp_path / "store"),
+        "PROVSNAP_HOST_LOCKS": str(tmp_path / "host-locks"),
+    }
+    ann_html = tmp_path / "ann.html"
+    out_ann, err_ann = io.StringIO(), io.StringIO()
+    code_ann = cli_run(
+        [
+            "inspect",
+            str(ann_lock),
+            "--all",
+            "--report-html",
+            str(ann_html),
+            "--json",
+        ],
+        printer=Printer(out_ann, err_ann),
+        environ=env,
+    )
+    assert code_ann == 0, err_ann.getvalue()
+    ann_payload = json.loads(out_ann.getvalue())["result"]
+    assert ann_payload["verdict"] == "ok"
+    assert ann_payload["parse_audits"][0]["parsed_rows"] > 0
+    assert ann_payload["parse_audits"][0]["unparsed_rows"] > 0
+    assert "<svg " in ann_html.read_text(encoding="utf-8")
+
+    bio_html = tmp_path / "bio.html"
+    out_bio, err_bio = io.StringIO(), io.StringIO()
+    code_bio = cli_run(
+        [
+            "inspect",
+            str(bio_lock),
+            "--all",
+            "--report-html",
+            str(bio_html),
+            "--json",
+        ],
+        printer=Printer(out_bio, err_bio),
+        environ=env,
+    )
+    assert code_bio == 0, err_bio.getvalue()
+    bio_payload = json.loads(out_bio.getvalue())["result"]
+    assert bio_payload["verdict"] == "ok"
+    assert bio_payload["bioaffinity_audits"][0]["with_p_activity"] > 0
+    assert "<svg " in bio_html.read_text(encoding="utf-8")
+
+    export_dir = tmp_path / "bio-parquet"
+    exported = provsnap.export(bio_lock, export_dir, croissant=True, paper_kit=True)
+    assert exported.croissant_path == export_dir / "croissant.json"
+    assert exported.references_path == export_dir / "references.bib"

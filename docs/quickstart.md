@@ -1,6 +1,7 @@
 # Quickstart
 
-Provsnap turns a TOML recipe into a hash-pinned lockfile and verified local Parquet tables.
+Provsnap lets you rebuild, verify, and cite the exact datasets behind your scientific results.
+It turns a TOML recipe into a hash-pinned lockfile and verified local Parquet tables.
 Every file and every record carries its SHA-256 digest, a pinned upstream release or revision, and an audited license identifier.
 
 ## Install
@@ -102,7 +103,7 @@ Provsnap ships four public data adapters plus an offline `fixture` adapter for l
 
 ### PubChem API (`pubchem`)
 
-Pin compound descriptors, PUG View annotations, and version-pinned BioAssays with per-depositor license tagging via `source_dsn`.
+Pin 24 cross-path-equal compound descriptors, PUG View annotations, and version-pinned BioAssays with per-depositor license tagging via `source_dsn` (see the [PubChem Annotations Guide](guides/pubchem-annotations.md) for ADMET, SBDD, and toxicology headings).
 
 ```toml
 name = "pubchem-aspirin"

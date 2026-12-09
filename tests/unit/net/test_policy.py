@@ -122,7 +122,18 @@ def test_pubchem_is_held_below_its_stated_limit() -> None:
         weekends=True, starts=time(21), ends=time(5), time_zone="America/New_York"
     )
     assert PUBCHEM.off_hours.phrases() == ("9 pm", "5 am", "weekends")
-    assert PUBCHEM.safe_params == frozenset()
+    assert PUBCHEM.safe_params == frozenset(
+        {
+            "heading",
+            "heading_type",
+            "list_return",
+            "listkey",
+            "listkey_count",
+            "listkey_start",
+            "page",
+            "version",
+        }
+    )
     assert PUBCHEM.numbers == Numbers()
     assert [(statement.url, statement.read) for statement in PUBCHEM.statements] == [
         ("https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access", READ),

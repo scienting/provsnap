@@ -1,6 +1,6 @@
 [project]
 site_name = "provsnap"
-site_description = "Hash-pinned lockfiles for biomedical and scientific data"
+site_description = "Rebuild, verify, and cite the exact datasets behind your scientific results"
 site_author = "Scienting"
 copyright = "Copyright 2026 Scienting"
 docs_dir = "docs"
@@ -11,6 +11,7 @@ nav = [
   { "Quickstart" = "quickstart.md" },
   { "Guides" = [
     "guides/hpc-and-benchmarks.md",
+    "guides/pubchem-annotations.md",
   ] },
   { "API Reference" = "api.md" },
   { "Lock-File Specification" = [
@@ -41,6 +42,7 @@ nav = [
       "adr/0090-command-line-interface-and-python-api.md",
       "adr/0094-public-verified-table-reading.md",
       "adr/0100-diff-derive-and-export.md",
+      "adr/0105-snapshot-inspection-lineage-and-transformation-audit.md",
     ] },
     { "Recipes and the Specification" = [
       "adr/0014-toml-recipes.md",
@@ -111,6 +113,9 @@ nav = [
       "adr/0097-huggingface-hub-adapter.md",
       "adr/0098-bundle-format-and-sync.md",
       "adr/0099-chembl-adapter.md",
+      "adr/0102-pubchem-descriptors-pointers-and-prefetch.md",
+      "adr/0103-pubchem-json-unpacking-annotation-parsers.md",
+      "adr/0104-pubchem-bioassay-metadata-and-analysis-parquet.md",
     ] },
     { "Toolchain" = [
       "adr/0039-toolchain-pixi-hatchling-ruff.md",

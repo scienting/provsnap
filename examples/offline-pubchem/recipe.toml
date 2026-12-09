@@ -1,0 +1,30 @@
+name = "pubchem-public-domain-offline"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+record_sets = [
+  "compounds",
+  "annotations",
+  "annotation_compound_links",
+  "bioactivities",
+  "bioactivity_compound_links",
+  "bioactivity_target_links",
+]
+
+[source.select.compounds]
+ids = ["2244", "3672", "2519", "1983"]
+headings = [
+  { heading = "LogP", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain"] },
+  { heading = "Solubility", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain"] },
+  { heading = "Dissociation Constants", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain"] },
+  { heading = "Vapor Pressure", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain"] },
+  { heading = "Melting Point", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain"] },
+  { heading = "Drug Induced Liver Injury", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain"] },
+  { heading = "PDBe Structure Code", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain"] },
+]
+
+[source.select.assays]
+ids = ["1727", "1382"]

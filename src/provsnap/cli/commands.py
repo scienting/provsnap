@@ -42,6 +42,12 @@ from typing import Annotated, Final
 import typer
 
 from provsnap._core.errors import UsageError
+from provsnap._core.inspecting import (
+    InspectReport,
+    render_ascii_flow,
+    render_mermaid_flow,
+    report_to_json,
+)
 from provsnap._engine.api import (
     BundleResult,
     DeriveTransform,
@@ -57,6 +63,7 @@ from provsnap._engine.api import (
     diff_run,
     export_run,
     gc_run,
+    inspect_run,
     licenses_run,
     lock_run,
     rebuild_run,
@@ -100,6 +107,7 @@ def register(app: typer.Typer, store: typer.Typer) -> None:
     app.command(name="diff")(diff)
     app.command(name="derive")(derive)
     app.command(name="export")(export)
+    app.command(name="inspect")(inspect)
     app.command(name="gc")(gc)
     store.command(name="rebuild")(rebuild)
 
@@ -357,7 +365,12 @@ def derive(  # noqa: PLR0913 - CLI options map directly to derivation parameters
         typer.Option(
             "--transform",
             metavar="TRANSFORM",
-            help="Built-in transform: license_filter or date_window.",
+            help=(
+                "Built-in transform: license_filter, date_window,"
+                " pubchem_parse_annotations, pubchem_merge_compounds,"
+                " chembl_pubchem_dedup, pubchem_compound_annotations,"
+                " or pubchem_bioaffinity_table."
+            ),
             show_default=False,
         ),
     ],
@@ -415,6 +428,18 @@ def derive(  # noqa: PLR0913 - CLI options map directly to derivation parameters
             show_default=False,
         ),
     ] = None,
+    chembl_aid: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--chembl-aid",
+            metavar="AID",
+            help=(
+                "ChEMBL AID to flag for chembl_pubchem_dedup or"
+                " pubchem_bioaffinity_table; repeatable."
+            ),
+            show_default=False,
+        ),
+    ] = None,
     json: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
 ) -> Invocation:
     """Derive a new deterministic snapshot lockfile from a parent lock."""
@@ -426,6 +451,7 @@ def derive(  # noqa: PLR0913 - CLI options map directly to derivation parameters
             before=before,
             allow_license=allow_license,
             mode=mode,
+            chembl_aid=chembl_aid,
         )
         result = run_blocking(
             lambda: derive_run(
@@ -518,6 +544,152 @@ def export(  # noqa: PLR0913 - CLI options map directly to export parameters
         out.result(export_lines(result), export_data(result))
 
     return Invocation(command="export", json=json, work=work)
+
+
+def inspect(  # noqa: PLR0913 - CLI options map directly to inspection parameters
+    lock: Annotated[
+        Path,
+        typer.Argument(help="The snapshot lockfile to inspect.", show_default=False),
+    ],
+    *,
+    record_set: Annotated[
+        str | None,
+        typer.Option(
+            "--record-set",
+            metavar="NAME",
+            help="Inspect only this record set; omit to inspect every record set.",
+            show_default=False,
+        ),
+    ] = None,
+    sample: Annotated[
+        int,
+        typer.Option(
+            "--sample",
+            metavar="N",
+            min=0,
+            help="Number of matching records to trace unless --all is set.",
+        ),
+    ] = 5,
+    all_rows: Annotated[
+        bool,
+        typer.Option(
+            "--all",
+            help="Show traces for all matching rows instead of sampling.",
+        ),
+    ] = False,
+    cid: Annotated[
+        str | None,
+        typer.Option(
+            "--cid",
+            metavar="CID",
+            help="Filter record traces to this PubChem CID.",
+            show_default=False,
+        ),
+    ] = None,
+    aid: Annotated[
+        str | None,
+        typer.Option(
+            "--aid",
+            metavar="AID",
+            help="Filter record traces to this PubChem BioAssay AID.",
+            show_default=False,
+        ),
+    ] = None,
+    heading: Annotated[
+        str | None,
+        typer.Option(
+            "--heading",
+            metavar="HEADING",
+            help="Filter record traces to this PubChem annotation heading.",
+            show_default=False,
+        ),
+    ] = None,
+    rule: Annotated[
+        str | None,
+        typer.Option(
+            "--rule",
+            metavar="RULE",
+            help="Filter record traces to this parser_rule (for example unparsed).",
+            show_default=False,
+        ),
+    ] = None,
+    raw_preview: Annotated[
+        bool,
+        typer.Option(
+            "--raw-preview",
+            help="Include decoded previews of raw upstream HTTP blobs from the store.",
+        ),
+    ] = False,
+    diagram: Annotated[
+        str,
+        typer.Option(
+            "--diagram",
+            metavar="FORMAT",
+            help="Data-flow diagram format: ascii, mermaid, or none.",
+        ),
+    ] = "ascii",
+    report_md: Annotated[
+        Path | None,
+        typer.Option(
+            "--report-md",
+            metavar="PATH",
+            help="Write a standalone Markdown inspection report with Mermaid diagram.",
+            show_default=False,
+        ),
+    ] = None,
+    report_html: Annotated[
+        Path | None,
+        typer.Option(
+            "--report-html",
+            metavar="PATH",
+            help="Write a self-contained offline interactive HTML inspection page.",
+            show_default=False,
+        ),
+    ] = None,
+    source_url: Annotated[
+        str | None,
+        typer.Option(
+            "--source-url",
+            metavar="URL",
+            help="GitHub blob base URL for source-code line links in HTML reports.",
+            show_default=False,
+        ),
+    ] = None,
+    json: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> Invocation:
+    """Probe lineage, transformations, parsing audits, and raw-vs-derived records."""
+
+    def work(out: Output, environ: Mapping[str, str]) -> None:
+        result = run_blocking(
+            lambda: inspect_run(
+                lock,
+                record_set=record_set,
+                sample=sample,
+                all_rows=all_rows,
+                cid=cid,
+                aid=aid,
+                heading=heading,
+                rule=rule,
+                raw_preview=raw_preview,
+                diagram=diagram,
+                report_md=report_md,
+                report_html=report_html,
+                source_url=source_url,
+                environ=environ,
+                notice=waiting_notice(out),
+            )
+        )
+        out.result(
+            inspect_lines(
+                result,
+                diagram=diagram,
+                report_md=report_md,
+                report_html=report_html,
+            ),
+            inspect_data(result, report_md=report_md, report_html=report_html),
+        )
+
+    return Invocation(command="inspect", json=json, work=work)
 
 
 def gc(
@@ -868,22 +1040,33 @@ def rebuild_data(rebuilt: Rebuilt) -> JsonValue:
 _NO_OPTION_DERIVE_TRANSFORMS: Final[Mapping[str, DeriveTransform]] = {
     "pubchem_parse_annotations": "pubchem_parse_annotations",
     "pubchem_merge_compounds": "pubchem_merge_compounds",
+    "pubchem_compound_annotations": "pubchem_compound_annotations",
+}
+_CHEMBL_AID_DERIVE_TRANSFORMS: Final[Mapping[str, DeriveTransform]] = {
     "chembl_pubchem_dedup": "chembl_pubchem_dedup",
+    "pubchem_bioaffinity_table": "pubchem_bioaffinity_table",
 }
 
 
-def _derive_params(
+def _reject_extra_options(options: tuple[object, ...], message: str) -> None:
+    if any(opt is not None for opt in options):
+        raise UsageError(message)
+
+
+def _derive_params(  # noqa: PLR0913 - CLI transform option validation
     *,
     transform: str,
     since: str | None,
     before: str | None,
     allow_license: list[str] | None,
     mode: str | None,
+    chembl_aid: list[str] | None = None,
 ) -> tuple[DeriveTransform, dict[str, object]]:
     if transform == "license_filter":
-        if since is not None or before is not None:
-            msg = "--since and --before apply only to --transform date_window"
-            raise UsageError(msg)
+        _reject_extra_options(
+            (since, before, chembl_aid),
+            "--since, --before, and --chembl-aid do not apply to license_filter",
+        )
         params: dict[str, object] = {}
         if allow_license is not None:
             params["allowed_licenses"] = list(allow_license)
@@ -891,20 +1074,33 @@ def _derive_params(
             params["mode"] = mode
         return "license_filter", params
     if transform == "date_window":
-        if allow_license is not None or mode is not None:
-            msg = "--allow-license and --mode apply only to --transform license_filter"
-            raise UsageError(msg)
+        _reject_extra_options(
+            (allow_license, mode, chembl_aid),
+            "--allow-license, --mode, and --chembl-aid do not apply to date_window",
+        )
         return "date_window", {"since": since, "before": before}
+    aid_opt = _CHEMBL_AID_DERIVE_TRANSFORMS.get(transform)
+    if aid_opt is not None:
+        _reject_extra_options(
+            (since, before, allow_license, mode),
+            f"--transform {transform} takes no filter or window options",
+        )
+        aid_params: dict[str, object] = {}
+        if chembl_aid is not None:
+            aid_params["chembl_aids"] = list(chembl_aid)
+        return aid_opt, aid_params
     no_opt = _NO_OPTION_DERIVE_TRANSFORMS.get(transform)
     if no_opt is not None:
-        if any(opt is not None for opt in (since, before, allow_license, mode)):
-            msg = f"--transform {transform} takes no filter or window options"
-            raise UsageError(msg)
+        _reject_extra_options(
+            (since, before, allow_license, mode, chembl_aid),
+            f"--transform {transform} takes no filter, window, or AID options",
+        )
         return no_opt, {}
     msg = (
         f"unknown derivation transform {transform!r}; expected 'license_filter',"
         " 'date_window', 'pubchem_parse_annotations', 'pubchem_merge_compounds',"
-        " or 'chembl_pubchem_dedup'"
+        " 'chembl_pubchem_dedup', 'pubchem_compound_annotations',"
+        " or 'pubchem_bioaffinity_table'"
     )
     raise UsageError(msg)
 
@@ -1130,3 +1326,88 @@ def export_data(result: ExportResult) -> JsonValue:
             for om in result.omissions
         ],
     }
+
+
+def _inspect_trace_lines(report: InspectReport) -> list[str]:
+    lines = [
+        f"traces {len(report.traces)}/{report.total_matching_rows}"
+        + (" (truncated; pass --all for every row)" if report.truncated else "")
+    ]
+    for trace in report.traces:
+        lines.append(f"record {trace.record_id} [{trace.license_id}]")
+        if trace.raw_url is not None:
+            lines.append(f"  raw_url {trace.raw_url}")
+        lines.append(f"  raw {trace.raw_fields}")
+        if trace.transformed_fields:
+            lines.append(f"  transformed {trace.transformed_fields}")
+        if trace.raw_artifact_preview is not None:
+            lines.append(f"  raw_preview {trace.raw_artifact_preview}")
+    return lines
+
+
+def inspect_lines(
+    report: InspectReport,
+    *,
+    diagram: str = "ascii",
+    report_md: Path | None = None,
+    report_html: Path | None = None,
+) -> list[str]:
+    """Write an inspection report as readable terminal lines."""
+    reasons = f" ({', '.join(report.reason_codes)})" if report.reason_codes else ""
+    lines = [
+        f"snapshot {report.snapshot_id}",
+        f"name {report.name}",
+        f"verdict {report.verdict}{reasons}",
+        f"lineage {len(report.lineage)} snapshot(s)",
+    ]
+    if report_md is not None:
+        lines.append(f"report_md {report_md}")
+    if report_html is not None:
+        lines.append(f"report_html {report_html}")
+    if diagram == "ascii":
+        lines.extend(render_ascii_flow(report))
+    elif diagram == "mermaid":
+        lines.append("MERMAID")
+        lines.extend(render_mermaid_flow(report).splitlines())
+    for pa_a in report.parse_audits:
+        pct = f"{pa_a.parse_rate * 100:.1f}%"
+        lines.append(
+            f"parse_audit {pa_a.record_set} parsed={pa_a.parsed_rows}/"
+            f"{pa_a.total_rows} ({pct}) unparsed={pa_a.unparsed_rows}"
+            f" pointers={pa_a.pointer_rows}"
+        )
+        lines.extend(
+            f"  heading {h.heading}: {h.parsed}/{h.total}"
+            f" ({h.parse_rate * 100:.1f}%) unparsed={h.unparsed}"
+            for h in pa_a.by_heading
+        )
+    for ba_a in report.bioaffinity_audits:
+        lines.append(
+            f"bioaffinity_audit {ba_a.record_set} rows={ba_a.total_rows}"
+            f" p_activity={ba_a.with_p_activity}"
+            f" range=[{ba_a.p_activity_min}, {ba_a.p_activity_max}]"
+            f" median={ba_a.p_activity_median} pmid={ba_a.with_pmid}"
+            f" pdb={ba_a.with_pdb_id} chembl_dup={ba_a.chembl_duplicates}"
+        )
+        lines.extend(
+            f"  target_resolution {res}: {cnt}"
+            for res, cnt in ba_a.by_target_resolution
+        )
+    lines.extend(_inspect_trace_lines(report))
+    return lines
+
+
+def inspect_data(
+    report: InspectReport,
+    *,
+    report_md: Path | None = None,
+    report_html: Path | None = None,
+) -> JsonValue:
+    """Write an inspection report as a JSON object."""
+    payload = report_to_json(report)
+    if isinstance(payload, dict):
+        if report_md is not None:
+            payload["report_md"] = str(report_md)
+        if report_html is not None:
+            payload["report_html"] = str(report_html)
+    return payload

@@ -603,6 +603,18 @@ PUBCHEM = GroupPolicy(
     max_rate=5.0,
     connections=4,
     throttle_header=ThrottleHeader.X_THROTTLING_CONTROL,
+    safe_params=frozenset(
+        {
+            "heading",
+            "heading_type",
+            "list_return",
+            "listkey",
+            "listkey_count",
+            "listkey_start",
+            "page",
+            "version",
+        }
+    ),
     large_run_note=(
         "NCBI asks that a long series of requests run on weekends, or between"
         " 9 pm and 5 am US Eastern time on weekdays."

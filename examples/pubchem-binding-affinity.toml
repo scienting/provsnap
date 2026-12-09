@@ -1,0 +1,30 @@
+name = "pubchem-binding-affinity-starter"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+record_sets = [
+  "compounds",
+  "annotations",
+  "annotation_compound_links",
+  "bioactivities",
+  "bioactivity_compound_links",
+  "bioactivity_target_links",
+]
+
+[source.select.compounds]
+ids = ["2244", "5291", "176870", "123631"]
+
+[[source.select.compounds.headings]]
+heading = "PDBe Structure Code"
+sources = { include = ["Protein Data Bank in Europe (PDBe)"] }
+
+[[source.select.compounds.headings]]
+heading = "PDBe Ligand Code"
+sources = { include = ["Protein Data Bank in Europe (PDBe)"] }
+
+[source.select.assays]
+ids = ["1798641", "1802889", "1170824", "2013816", "705592"]
+sources = { include = ["BindingDB", "ChEMBL"] }

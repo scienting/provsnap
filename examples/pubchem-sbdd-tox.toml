@@ -1,0 +1,31 @@
+name = "pubchem-sbdd-tox-starter"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+record_sets = ["compounds", "annotations", "annotation_compound_links"]
+
+[source.select.compounds]
+ids = ["2244", "5291", "176870", "123631"]
+
+[[source.select.compounds.headings]]
+heading = "Max Phase"
+sources = { include = ["ChEMBL"] }
+
+[[source.select.compounds.headings]]
+heading = "Black Box Warning"
+sources = { include = ["ChEMBL"] }
+
+[[source.select.compounds.headings]]
+heading = "DrugCentral"
+sources = { include = ["DrugCentral"] }
+
+[[source.select.compounds.headings]]
+heading = "ATC Code"
+sources = { include = ["NORMAN Suspect List Exchange"] }
+
+[[source.select.compounds.headings]]
+heading = "Drug Induced Liver Injury"
+sources = { include = ["FDA Liver Toxicity Knowledge Base (LTKB)"] }

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340" role="img" aria-labelledby="wf-title wf-desc">
   <title id="wf-title">Provsnap provenance workflow</title>
-  <desc id="wf-desc">Minimalist light diagram showing RCSB PDB, PubChem, ChEMBL, and Hugging Face flowing through a central snapshot.lock file to Polars tables, PyMOL mmCIF files, air-gapped HPC bundles, and Paper-Kit with Croissant 1.1 metadata.</desc>
+  <desc id="wf-desc">Minimalist light diagram showing RCSB PDB, PubChem, ChEMBL, and Hugging Face flowing through a central snapshot.lock file to Polars tables, original files as published, air-gapped HPC bundles, and Paper-Kit with Croissant 1.1 metadata.</desc>
 
   <defs>
     <style>
@@ -78,13 +78,13 @@
   <g transform="translate(632, 56)">
     <rect width="240" height="56" rx="8" fill="#EAF1E3" stroke="#C9DBBE" stroke-width="1.25"/>
     <text x="16" y="25" class="mono" font-size="14.5" font-weight="700" fill="#17221B">Polars &amp; PyArrow</text>
-    <text x="16" y="44" class="sans" font-size="13" fill="#46564B">provsnap.load() · Parquet</text>
+    <text x="16" y="44" class="sans" font-size="13" fill="#46564B">read_table() · Parquet</text>
   </g>
 
   <g transform="translate(632, 122)">
     <rect width="240" height="56" rx="8" fill="#EAF1E3" stroke="#C9DBBE" stroke-width="1.25"/>
-    <text x="16" y="25" class="mono" font-size="14.5" font-weight="700" fill="#17221B">PyMOL &amp; 3D Files</text>
-    <text x="16" y="44" class="sans" font-size="13" fill="#46564B">--include-files · .cif.gz</text>
+    <text x="16" y="25" class="mono" font-size="14.5" font-weight="700" fill="#17221B">Original Files</text>
+    <text x="16" y="44" class="sans" font-size="13" fill="#46564B">--include-files · as published</text>
   </g>
 
   <g transform="translate(632, 188)">

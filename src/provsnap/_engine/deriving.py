@@ -49,7 +49,6 @@ from anyio import to_thread
 
 from provsnap._clock import SystemClock
 from provsnap._core import dates
-from provsnap._core.arrow_types import describe_schema
 from provsnap._core.canonical import JsonValue, licensing_id, snapshot_id
 from provsnap._core.derivation import (
     LICENSE_FILTER_TRANSFORM,
@@ -75,17 +74,7 @@ from provsnap._core.licensing import (
 )
 from provsnap._core.lock import LOCK_VERSION, Lock, Program
 from provsnap._core.merkle import record_set_digest
-from provsnap._core.pubchem_parsers import (
-    CHEMBL_PUBCHEM_DEDUP_TRANSFORM,
-    PUBCHEM_MERGE_COMPOUNDS_TRANSFORM,
-    PUBCHEM_PARSE_ANNOTATIONS_TRANSFORM,
-    flag_chembl_duplicates,
-    merge_annotations_by_compound,
-    parse_annotation_value,
-)
 from provsnap._core.reader import read_lock
-from provsnap._core.records import record_sha256
-from provsnap._core.schema import Schema
 from provsnap._core.values import date32_string
 from provsnap._engine.groups import one_error
 from provsnap._engine.inputs import read_lock_file, read_tree_file, user_input
@@ -95,13 +84,17 @@ from provsnap._engine.locking import (
     _environment,
     _sync_directory,
 )
+from provsnap._engine.pubchem_derivations import (
+    PUBCHEM_TRANSFORMS,
+    derive_pubchem_transform,
+)
 from provsnap._engine.settings import read_settings
 from provsnap._engine.tagging import LicenseTagger
 from provsnap._engine.upkeep import resolve_home_if_needed
 from provsnap._ports import TableRecord
 from provsnap._store.disk import Access
 from provsnap._store.store import RunOptions, RunStore, open_run
-from provsnap._store.tables import RESERVED_FIELDS, SORT_LIMIT, ParquetTableStore
+from provsnap._store.tables import SORT_LIMIT, ParquetTableStore
 
 __all__ = [
     "DeriveTransform",
@@ -114,6 +107,8 @@ type DeriveTransform = Literal[
     "pubchem_parse_annotations",
     "pubchem_merge_compounds",
     "chembl_pubchem_dedup",
+    "pubchem_compound_annotations",
+    "pubchem_bioaffinity_table",
 ]
 """The built-in derivation transform names accepted by `derive`."""
 
@@ -121,74 +116,11 @@ _ALL_TRANSFORMS: Final = frozenset(
     {
         "license_filter",
         "date_window",
-        "pubchem_parse_annotations",
-        "pubchem_merge_compounds",
-        "chembl_pubchem_dedup",
+        *PUBCHEM_TRANSFORMS,
     }
 )
-_PUBCHEM_TRANSFORMS: Final = frozenset(
-    {
-        "pubchem_parse_annotations",
-        "pubchem_merge_compounds",
-        "chembl_pubchem_dedup",
-    }
-)
+_PUBCHEM_TRANSFORMS: Final = PUBCHEM_TRANSFORMS
 _DEDUP_KEYS: Final = frozenset({"chembl_aids"})
-
-_DERIVED_PARSED_NAME: Final = "derived.pubchem_parsed_annotations"
-_DERIVED_MERGED_NAME: Final = "derived.pubchem_merged_compounds"
-_DERIVED_DEDUP_NAME: Final = "derived.chembl_pubchem_dedup"
-
-_PARSED_SCHEMA: Final = pa.schema(
-    [
-        pa.field("_id", pa.string(), nullable=False),
-        pa.field("_public_on", pa.date32(), nullable=True),
-        pa.field("_public_precision", pa.string(), nullable=False),
-        pa.field("annotation_id", pa.string(), nullable=False),
-        pa.field("anid", pa.int64(), nullable=False),
-        pa.field("heading", pa.string(), nullable=False),
-        pa.field("heading_type", pa.string(), nullable=False),
-        pa.field("source_dsn", pa.string(), nullable=True),
-        pa.field("value_text", pa.string(), nullable=False),
-        pa.field("parsed_value", pa.float64(), nullable=True),
-        pa.field("parsed_unit", pa.string(), nullable=True),
-        pa.field("parsed_relation", pa.string(), nullable=True),
-        pa.field("temperature_c", pa.float64(), nullable=True),
-        pa.field("parser_rule", pa.string(), nullable=False),
-    ]
-)
-
-_MERGED_SCHEMA: Final = pa.schema(
-    [
-        pa.field("_id", pa.string(), nullable=False),
-        pa.field("_public_on", pa.date32(), nullable=True),
-        pa.field("_public_precision", pa.string(), nullable=False),
-        pa.field("cid", pa.string(), nullable=False),
-        pa.field("heading", pa.string(), nullable=False),
-        pa.field("heading_type", pa.string(), nullable=False),
-        pa.field("annotation_count", pa.int64(), nullable=False),
-        pa.field("complete_preferred", pa.bool_(), nullable=False),
-        pa.field("anids_json", pa.string(), nullable=False),
-        pa.field("source_dsns_json", pa.string(), nullable=False),
-        pa.field("value_texts_json", pa.string(), nullable=False),
-    ]
-)
-
-_DEDUP_SCHEMA: Final = pa.schema(
-    [
-        pa.field("_id", pa.string(), nullable=False),
-        pa.field("_public_on", pa.date32(), nullable=True),
-        pa.field("_public_precision", pa.string(), nullable=False),
-        pa.field("bioactivity_id", pa.string(), nullable=False),
-        pa.field("aid", pa.string(), nullable=False),
-        pa.field("sid", pa.string(), nullable=False),
-        pa.field("source_name", pa.string(), nullable=False),
-        pa.field("source_dsn", pa.string(), nullable=True),
-        pa.field("activity_outcome", pa.string(), nullable=True),
-        pa.field("is_chembl_duplicate", pa.bool_(), nullable=False),
-        pa.field("duplicate_reason", pa.string(), nullable=True),
-    ]
-)
 
 type Notice = Callable[[str], object]
 """What a run hands each notice to, as it happens."""
@@ -236,8 +168,8 @@ def _parse_derive_options(
         return _parse_license_filter(params or {}, registry), ()
     if transform == "date_window":
         return _parse_date_window(params or {}), ()
-    if transform == "chembl_pubchem_dedup":
-        return None, _parse_dedup_params(params or {})
+    if transform in {"chembl_pubchem_dedup", "pubchem_bioaffinity_table"}:
+        return None, _parse_dedup_params(params or {}, transform=transform)
     if params is not None and bool(params):
         msg = f"{transform} takes no parameters"
         raise UsageError(msg)
@@ -324,7 +256,7 @@ async def derive_run(  # noqa: PLR0913 - explicit derivation options
             remaining_licenses: set[str] = set()
 
             if transform in _PUBCHEM_TRANSFORMS:
-                c_entry, l_entry, lics = await _derive_pubchem_transform(
+                c_entry, l_entry, lics = await derive_pubchem_transform(
                     transform=transform,
                     parent=parent,
                     dedup_aids=dedup_aids,
@@ -455,12 +387,12 @@ async def _derive_record_set(
     return content_entry, licensing_entry, set(counts.keys())
 
 
-def _parse_dedup_params(params: Mapping[str, object]) -> tuple[str, ...]:
+def _parse_dedup_params(
+    params: Mapping[str, object], *, transform: str = "chembl_pubchem_dedup"
+) -> tuple[str, ...]:
     unknown = sorted(set(params) - _DEDUP_KEYS)
     if unknown:
-        msg = (
-            f"chembl_pubchem_dedup received unknown parameter(s): {', '.join(unknown)}"
-        )
+        msg = f"{transform} received unknown parameter(s): {', '.join(unknown)}"
         raise UsageError(msg)
     raw = params.get("chembl_aids")
     if raw is None:
@@ -475,251 +407,6 @@ def _parse_dedup_params(params: Mapping[str, object]) -> tuple[str, ...]:
             raise UsageError(msg)
         out.append(str(int(item)))
     return tuple(sorted(set(out)))
-
-
-async def _load_parent_table(
-    parent: Lock,
-    name: str,
-    *,
-    store: RunStore,
-    tables: ParquetTableStore,
-) -> tuple[RecordSet, RecordSetLicensing, pa.Table]:
-    pairs = {
-        rs.name: (rs, lic)
-        for rs, lic in zip(
-            parent.content.record_sets, parent.licensing.record_sets, strict=True
-        )
-    }
-    found = pairs.get(name)
-    if found is None:
-        msg = f"parent lock lacks required record set {name!r}"
-        raise UsageError(msg)
-    entry, licensed = found
-    rs_digest = record_set_digest(
-        entry.root_sha256, entry.schema_sha256, licensed.license_root_sha256
-    )
-    expected = TableRecord(
-        digest=rs_digest,
-        name=entry.name,
-        records=entry.records,
-        schema_sha256=entry.schema_sha256,
-        root_sha256=entry.root_sha256,
-        license_root_sha256=licensed.license_root_sha256,
-    )
-    loaded = await tables.load_verified_with_schema(rs_digest, expected=expected)
-    if loaded is None:
-        msg = (
-            f"the store at {store.location} lacks the table of {name},"
-            " so it cannot be derived"
-        )
-        raise VerifyAbsentError(msg)
-    _, table = loaded
-    return entry, licensed, table
-
-
-def _derived_description(schema: pa.Schema, basis: str) -> Schema:
-    roles: dict[str, dict[str, JsonValue]] = {
-        "_id": {"role": "key"},
-        "_public_on": {
-            "role": "date.public",
-            "basis": basis,
-            "bound": "lower_bound",
-            "accession": False,
-        },
-    }
-    return describe_schema(schema, roles, frozenset(schema.names))
-
-
-def _build_derived_batch(
-    rows: list[dict[str, object]],
-    schema: pa.Schema,
-    description: Schema,
-    *,
-    parent_snapshot_id: str,
-) -> pa.RecordBatch:
-    full_schema = pa.schema([*schema, *RESERVED_FIELDS])
-    columns: dict[str, list[object]] = {field.name: [] for field in full_schema}
-    for row in rows:
-        data_row = {field.name: row[field.name] for field in schema}
-        row_hash = record_sha256(description, data_row)
-        for field in schema:
-            columns[field.name].append(data_row[field.name])
-        columns["_source"].append("derived")
-        columns["_release"].append(None)
-        columns["_artifact"].append(parent_snapshot_id)
-        columns["_license"].append(str(row["_license"]))
-        raw_rules = row.get("_license_rule")
-        rules_list = (
-            [str(x) for x in raw_rules] if isinstance(raw_rules, list | tuple) else []
-        )
-        columns["_license_rule"].append(rules_list)
-        columns["_record_sha256"].append(row_hash)
-    return pa.RecordBatch.from_pydict(columns, schema=full_schema)
-
-
-async def _write_derived_rows(  # noqa: PLR0913 - derived table metadata
-    *,
-    name: str,
-    schema: pa.Schema,
-    description: Schema,
-    rows: list[dict[str, object]],
-    tiers: list[str],
-    derived_from: list[dict[str, str]],
-    transform_obj: dict[str, JsonValue],
-    parent_snapshot_id: str,
-    store: RunStore,
-    tables: ParquetTableStore,
-) -> tuple[dict[str, JsonValue], dict[str, JsonValue], set[str]]:
-    batch = _build_derived_batch(
-        rows, schema, description, parent_snapshot_id=parent_snapshot_id
-    )
-    async with tables.open_table(name, description) as writer:
-        if batch.num_rows > 0:
-            await writer.add(batch)
-        new_record = await writer.finish()
-    await store.catalog.add_record_set(new_record)
-
-    counts = Counter(str(r["_license"]) for r in rows)
-    refs_sorted = sorted({(ref["kind"], ref["digest"]) for ref in derived_from})
-    content_entry: dict[str, JsonValue] = {
-        "name": name,
-        "tier": weakest_tier(tiers),  # type: ignore[arg-type]
-        "records": new_record.records,
-        "schema_sha256": new_record.schema_sha256,
-        "root_sha256": new_record.root_sha256,
-        "inputs": "listed",
-        "derived_from": [{"kind": kind, "digest": dig} for kind, dig in refs_sorted],
-        "transform": transform_obj,
-        "recompute": "exact",
-        "excluded": None,
-    }
-    licensing_entry: dict[str, JsonValue] = {
-        "name": name,
-        "license_root_sha256": new_record.license_root_sha256,
-        "licenses": dict(sorted(counts.items())),
-    }
-    return content_entry, licensing_entry, set(counts.keys())
-
-
-async def _derive_pubchem_transform(
-    *,
-    transform: str,
-    parent: Lock,
-    dedup_aids: tuple[str, ...],
-    store: RunStore,
-    tables: ParquetTableStore,
-) -> tuple[dict[str, JsonValue], dict[str, JsonValue], set[str]]:
-    if transform == "pubchem_parse_annotations":
-        ann_entry, _, ann_table = await _load_parent_table(
-            parent, "pubchem.annotations", store=store, tables=tables
-        )
-        rows: list[dict[str, object]] = []
-        for src_row in ann_table.to_pylist():
-            parsed = parse_annotation_value(
-                str(src_row["heading"]), str(src_row["value_text"])
-            )
-            raw_id = str(src_row["_id"])
-            local = raw_id.split(":", 1)[1] if ":" in raw_id else raw_id
-            rows.append(
-                {
-                    "_id": f"derived.pubchem_parsed_annotation:{local}",
-                    "_public_on": src_row["_public_on"],
-                    "_public_precision": str(src_row["_public_precision"]),
-                    "annotation_id": raw_id,
-                    "anid": int(src_row["anid"]),
-                    "heading": str(src_row["heading"]),
-                    "heading_type": str(src_row["heading_type"]),
-                    "source_dsn": src_row["source_dsn"],
-                    "value_text": str(src_row["value_text"]),
-                    "parsed_value": parsed.value,
-                    "parsed_unit": parsed.unit,
-                    "parsed_relation": parsed.relation,
-                    "temperature_c": parsed.temperature_c,
-                    "parser_rule": parsed.parser_rule,
-                    "_license": str(src_row["_license"]),
-                    "_license_rule": src_row["_license_rule"],
-                }
-            )
-        desc = _derived_description(_PARSED_SCHEMA, "none")
-        return await _write_derived_rows(
-            name=_DERIVED_PARSED_NAME,
-            schema=_PARSED_SCHEMA,
-            description=desc,
-            rows=rows,
-            tiers=[ann_entry.tier],
-            derived_from=[{"kind": "record_set", "digest": ann_entry.root_sha256}],
-            transform_obj={
-                "id": PUBCHEM_PARSE_ANNOTATIONS_TRANSFORM,
-                "version": 1,
-                "params": {},
-                "seed": None,
-                "tools": [],
-            },
-            parent_snapshot_id=parent.snapshot_id,
-            store=store,
-            tables=tables,
-        )
-
-    if transform == "pubchem_merge_compounds":
-        ann_entry, ann_lic, ann_table = await _load_parent_table(
-            parent, "pubchem.annotations", store=store, tables=tables
-        )
-        link_entry, link_lic, link_table = await _load_parent_table(
-            parent, "pubchem.annotation_compound_links", store=store, tables=tables
-        )
-        merged = merge_annotations_by_compound(
-            ann_table.to_pylist(), link_table.to_pylist()
-        )
-        desc = _derived_description(_MERGED_SCHEMA, "none")
-        return await _write_derived_rows(
-            name=_DERIVED_MERGED_NAME,
-            schema=_MERGED_SCHEMA,
-            description=desc,
-            rows=merged,
-            tiers=[ann_entry.tier, link_entry.tier],
-            derived_from=[
-                {"kind": "license_map", "digest": ann_lic.license_root_sha256},
-                {"kind": "license_map", "digest": link_lic.license_root_sha256},
-                {"kind": "record_set", "digest": ann_entry.root_sha256},
-                {"kind": "record_set", "digest": link_entry.root_sha256},
-            ],
-            transform_obj={
-                "id": PUBCHEM_MERGE_COMPOUNDS_TRANSFORM,
-                "version": 1,
-                "params": {},
-                "seed": None,
-                "tools": [],
-            },
-            parent_snapshot_id=parent.snapshot_id,
-            store=store,
-            tables=tables,
-        )
-
-    bio_entry, _, bio_table = await _load_parent_table(
-        parent, "pubchem.bioactivities", store=store, tables=tables
-    )
-    flagged = flag_chembl_duplicates(
-        bio_table.to_pylist(), chembl_aids=frozenset(dedup_aids)
-    )
-    desc = _derived_description(_DEDUP_SCHEMA, "last_data_change")
-    return await _write_derived_rows(
-        name=_DERIVED_DEDUP_NAME,
-        schema=_DEDUP_SCHEMA,
-        description=desc,
-        rows=flagged,
-        tiers=[bio_entry.tier],
-        derived_from=[{"kind": "record_set", "digest": bio_entry.root_sha256}],
-        transform_obj={
-            "id": CHEMBL_PUBCHEM_DEDUP_TRANSFORM,
-            "version": 1,
-            "params": {"chembl_aids": list[JsonValue](dedup_aids)},
-            "seed": None,
-            "tools": [],
-        },
-        parent_snapshot_id=parent.snapshot_id,
-        store=store,
-        tables=tables,
-    )
 
 
 async def _load_tagger() -> LicenseTagger:

@@ -131,7 +131,7 @@ def _root(
         ),
     ] = False,
 ) -> None:
-    """Write and verify hash-pinned lockfiles for biomedical and scientific data."""
+    """Rebuild, verify, and cite the exact datasets behind your scientific results."""
     # The flag's eager callback has already ended the parsing when it is set.
     del version
 

@@ -1,0 +1,11 @@
+United States Federal Government Work — Public Domain (17 U.S.C. § 105)
+
+Works prepared by an officer or employee of the United States Government as
+part of that person's official duties are not subject to copyright protection
+within the United States under Title 17, United States Code, Section 105.
+
+In provsnap, this license identifier (`LicenseRef-us-government-public-domain`)
+marks public-domain federal agency datasets (such as NCBI PubChem compound
+records, NLM HSDB, NIH/NCATS BioAssays, FDA LTKB, and US EPA ToxCast) whose
+source statements confirm public-domain status without restriction on
+redistribution or commercial use.

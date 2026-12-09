@@ -41,7 +41,7 @@ CHEMBL = ["chembl.query"]
 def test_the_registry_is_read_as_a_run_reads_it() -> None:
     """It loads, with its version and the digest of its bytes."""
     registry, reference = read_registry(REGISTRY)
-    assert reference.version == "2026-12-08"
+    assert reference.version == "2026-12-09"
     assert reference.sha256.startswith("sha256:")
     assert sorted(registry.columns) == sorted(
         [*CHEMBL, *FIXTURE, *HUGGINGFACE, *PDB, *PUBCHEM]
