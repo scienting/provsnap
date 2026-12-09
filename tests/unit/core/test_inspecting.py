@@ -17,6 +17,7 @@ from provsnap._core.inspecting import (
     render_mermaid_flow,
     report_to_json,
 )
+from provsnap._core.inspecting_html import render_html_report, render_svg_flow
 
 
 def test_profile_columns_and_transform_delta() -> None:
@@ -316,6 +317,10 @@ def test_audits_traces_and_diagram_renderers() -> None:
             ),
         ),
     )
+    _assert_all_renderers(report)
+
+
+def _assert_all_renderers(report: InspectReport) -> None:
     ascii_out = "\n".join(render_ascii_flow(report))
     assert "DATA FLOW" in ascii_out
     assert "TRANSFORMATION DELTAS" in ascii_out
@@ -330,3 +335,95 @@ def test_audits_traces_and_diagram_renderers() -> None:
     js = report_to_json(report)
     assert isinstance(js, dict)
     assert js["snapshot_id"] == "sha256:child000000000"
+
+    svg_out = render_svg_flow(report)
+    assert svg_out.startswith("<svg ")
+    assert "pubchem.annotations" in svg_out
+    assert "derived.pubchem_compound_annotations" in svg_out
+    assert 'marker-end="url(#arr)"' in svg_out
+
+    html_out = render_html_report(report)
+    assert html_out.startswith("<!DOCTYPE html>")
+    assert "<svg " in html_out
+    assert "Annotation Parsing Audit" in html_out
+    assert "Binding-Affinity Audit" in html_out
+    assert "Upstream HTTP Artifacts" in html_out
+    assert 'id="provsnap-report-data"' in html_out
+    assert 'id="trace-search"' in html_out
+
+
+def test_render_html_report_escapes_xss_and_handles_empty_sections() -> None:
+    """HTML renderer escapes upstream markup and renders minimal/blocked reports."""
+    long_rs = RecordSetSummary(
+        name="very_long_record_set_name_exceeding_thirty_chars",
+        tier="forward",
+        records=1,
+        columns=("_id",),
+        transform_id=None,
+        transform_version=None,
+        transform_params={},
+        derived_from=(),
+        licenses=(("CC0-1.0", 1),),
+    )
+    traces, _, _ = build_record_traces(
+        long_rs.name,
+        [{"_id": "row:1", "text": "</script><img src=x onerror=alert(1)>"}],
+        parent_by_id={},
+        url_by_sha256={},
+        preview_by_sha256={},
+    )
+    blocked = InspectReport(
+        snapshot_id="sha256:blocked00000000",
+        name="<script>alert(1)</script>",
+        verdict="blocked",
+        reason_codes=("RESTRICTED",),
+        lineage=(
+            LineageNode(
+                snapshot_id="sha256:blocked00000000",
+                name="blocked",
+                version="1",
+                parents=(),
+                sources=("pubchem",),
+                record_sets=(long_rs,),
+                verdict="blocked",
+                reason_codes=("RESTRICTED",),
+                retrieval_count=1,
+            ),
+        ),
+        deltas=(),
+        column_profiles={},
+        parse_audits=(),
+        bioaffinity_audits=(),
+        traces=traces,
+        total_matching_rows=1,
+        truncated=False,
+        artifacts=(),
+    )
+    html_blocked = render_html_report(blocked)
+    assert "<script>alert(1)</script>" not in html_blocked
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_blocked
+    assert "</script><img" not in html_blocked
+    assert "<\\/script><img" in html_blocked
+    assert 'class="badge bad"' in html_blocked
+    assert "Root snapshot (no derivations)." in html_blocked
+    assert "No PubChem parsing or binding-affinity audit tables" in html_blocked
+    assert "No HTTP artifacts recorded." in html_blocked
+    assert "..." in html_blocked
+
+    advisory = InspectReport(
+        snapshot_id="sha256:adv000000000000",
+        name="advisory-demo",
+        verdict="advisory",
+        reason_codes=(),
+        lineage=(),
+        deltas=(),
+        column_profiles={},
+        parse_audits=(),
+        bioaffinity_audits=(),
+        traces=(),
+        total_matching_rows=0,
+        truncated=False,
+        artifacts=(),
+    )
+    html_adv = render_html_report(advisory)
+    assert 'class="badge warn"' in html_adv

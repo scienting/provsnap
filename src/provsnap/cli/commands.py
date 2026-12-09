@@ -637,6 +637,15 @@ def inspect(  # noqa: PLR0913 - CLI options map directly to inspection parameter
             show_default=False,
         ),
     ] = None,
+    report_html: Annotated[
+        Path | None,
+        typer.Option(
+            "--report-html",
+            metavar="PATH",
+            help="Write a self-contained offline interactive HTML inspection page.",
+            show_default=False,
+        ),
+    ] = None,
     json: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
 ) -> Invocation:
     """Probe lineage, transformations, parsing audits, and raw-vs-derived records."""
@@ -655,13 +664,19 @@ def inspect(  # noqa: PLR0913 - CLI options map directly to inspection parameter
                 raw_preview=raw_preview,
                 diagram=diagram,
                 report_md=report_md,
+                report_html=report_html,
                 environ=environ,
                 notice=waiting_notice(out),
             )
         )
         out.result(
-            inspect_lines(result, diagram=diagram, report_md=report_md),
-            inspect_data(result, report_md=report_md),
+            inspect_lines(
+                result,
+                diagram=diagram,
+                report_md=report_md,
+                report_html=report_html,
+            ),
+            inspect_data(result, report_md=report_md, report_html=report_html),
         )
 
     return Invocation(command="inspect", json=json, work=work)
@@ -1303,11 +1318,29 @@ def export_data(result: ExportResult) -> JsonValue:
     }
 
 
+def _inspect_trace_lines(report: InspectReport) -> list[str]:
+    lines = [
+        f"traces {len(report.traces)}/{report.total_matching_rows}"
+        + (" (truncated; pass --all for every row)" if report.truncated else "")
+    ]
+    for trace in report.traces:
+        lines.append(f"record {trace.record_id} [{trace.license_id}]")
+        if trace.raw_url is not None:
+            lines.append(f"  raw_url {trace.raw_url}")
+        lines.append(f"  raw {trace.raw_fields}")
+        if trace.transformed_fields:
+            lines.append(f"  transformed {trace.transformed_fields}")
+        if trace.raw_artifact_preview is not None:
+            lines.append(f"  raw_preview {trace.raw_artifact_preview}")
+    return lines
+
+
 def inspect_lines(
     report: InspectReport,
     *,
     diagram: str = "ascii",
     report_md: Path | None = None,
+    report_html: Path | None = None,
 ) -> list[str]:
     """Write an inspection report as readable terminal lines."""
     reasons = f" ({', '.join(report.reason_codes)})" if report.reason_codes else ""
@@ -1319,6 +1352,8 @@ def inspect_lines(
     ]
     if report_md is not None:
         lines.append(f"report_md {report_md}")
+    if report_html is not None:
+        lines.append(f"report_html {report_html}")
     if diagram == "ascii":
         lines.extend(render_ascii_flow(report))
     elif diagram == "mermaid":
@@ -1348,25 +1383,21 @@ def inspect_lines(
             f"  target_resolution {res}: {cnt}"
             for res, cnt in ba_a.by_target_resolution
         )
-    lines.append(
-        f"traces {len(report.traces)}/{report.total_matching_rows}"
-        + (" (truncated; pass --all for every row)" if report.truncated else "")
-    )
-    for trace in report.traces:
-        lines.append(f"record {trace.record_id} [{trace.license_id}]")
-        if trace.raw_url is not None:
-            lines.append(f"  raw_url {trace.raw_url}")
-        lines.append(f"  raw {trace.raw_fields}")
-        if trace.transformed_fields:
-            lines.append(f"  transformed {trace.transformed_fields}")
-        if trace.raw_artifact_preview is not None:
-            lines.append(f"  raw_preview {trace.raw_artifact_preview}")
+    lines.extend(_inspect_trace_lines(report))
     return lines
 
 
-def inspect_data(report: InspectReport, *, report_md: Path | None = None) -> JsonValue:
+def inspect_data(
+    report: InspectReport,
+    *,
+    report_md: Path | None = None,
+    report_html: Path | None = None,
+) -> JsonValue:
     """Write an inspection report as a JSON object."""
     payload = report_to_json(report)
-    if isinstance(payload, dict) and report_md is not None:
-        payload["report_md"] = str(report_md)
+    if isinstance(payload, dict):
+        if report_md is not None:
+            payload["report_md"] = str(report_md)
+        if report_html is not None:
+            payload["report_html"] = str(report_html)
     return payload

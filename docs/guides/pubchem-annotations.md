@@ -297,8 +297,15 @@ provsnap inspect affinity-analysis.lock \
   --diagram mermaid \
   --report-md affinity-audit.md
 
+# Render an offline interactive HTML exploration page with inline SVG diagram and live search
+provsnap inspect affinity-analysis.lock \
+  --all \
+  --raw-preview \
+  --report-html affinity-explorer.html
+
 # Machine-readable JSON output for automated QC pipelines
 provsnap inspect admet-analysis.lock --cid 2244 --json
 ```
 
-Use `--diagram ascii` (default), `--diagram mermaid`, or `--diagram none` to control data-flow visualization, `--sample N` or `--all` to control how many matching rows are traced, and `--report-md PATH` to save a shareable Markdown report alongside your exported Parquet tables.
+Use `--diagram ascii` (default), `--diagram mermaid`, or `--diagram none` to control data-flow visualization, and `--sample N` or `--all` to control how many matching rows are traced.
+Pass `--report-md PATH` to save a shareable Markdown report, or `--report-html PATH` to generate a self-contained offline HTML5 explorer page with an inline SVG diagram, tabbed audits, and live search alongside your exported Parquet tables.

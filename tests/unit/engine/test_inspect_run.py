@@ -280,11 +280,13 @@ async def test_inspect_run_lineage_traces_raw_preview_and_markdown_report(
     )
 
     ann_md = tmp_path / "ann-report.md"
+    ann_html = tmp_path / "ann-report.html"
     ann_report = await inspect_run(
         ann_lock,
         sample=1,
         raw_preview=True,
         report_md=ann_md,
+        report_html=ann_html,
         environ=env,
     )
     assert len(ann_report.lineage) == 2
@@ -303,6 +305,11 @@ async def test_inspect_run_lineage_traces_raw_preview_and_markdown_report(
     md_text = ann_md.read_text(encoding="utf-8")
     assert "```mermaid" in md_text
     assert "Before-and-After Record Traces" in md_text
+    assert ann_html.exists()
+    html_text = ann_html.read_text(encoding="utf-8")
+    assert html_text.startswith("<!DOCTYPE html>")
+    assert "<svg " in html_text
+    assert "provsnap.pubchem_compound_annotations" in html_text
 
     # Inspect all rows on the binding-affinity lock filtered to AID 1000
     bio_report = await inspect_run(
@@ -347,6 +354,7 @@ async def test_cli_inspect_text_mermaid_and_json_modes(
     out_text = io.StringIO()
     err_text = io.StringIO()
     md_path = tmp_path / "cli-report.md"
+    html_path = tmp_path / "cli-report.html"
     code = cli_run(
         [
             "inspect",
@@ -356,6 +364,8 @@ async def test_cli_inspect_text_mermaid_and_json_modes(
             "--all",
             "--report-md",
             str(md_path),
+            "--report-html",
+            str(html_path),
         ],
         printer=Printer(out_text, err_text),
         environ=env,
@@ -365,12 +375,24 @@ async def test_cli_inspect_text_mermaid_and_json_modes(
     assert "MERMAID" in text
     assert "flowchart LR" in text
     assert "bioaffinity_audit" in text
+    assert f"report_html {html_path}" in text
     assert md_path.exists()
+    assert html_path.exists()
+    assert "<!DOCTYPE html>" in html_path.read_text(encoding="utf-8")
 
     out_json = io.StringIO()
     err_json = io.StringIO()
+    json_html_path = tmp_path / "cli-json-report.html"
     code_json = cli_run(
-        ["inspect", str(bio_lock), "--json", "--aid", "1000"],
+        [
+            "inspect",
+            str(bio_lock),
+            "--json",
+            "--aid",
+            "1000",
+            "--report-html",
+            str(json_html_path),
+        ],
         printer=Printer(out_json, err_json),
         environ=env,
     )
@@ -382,3 +404,5 @@ async def test_cli_inspect_text_mermaid_and_json_modes(
     assert payload["total_matching_rows"] == 1
     assert payload["lineage"][-1]["snapshot_id"] == payload["snapshot_id"]
     assert payload["mermaid"].startswith("flowchart LR")
+    assert payload["report_html"] == str(json_html_path)
+    assert json_html_path.exists()

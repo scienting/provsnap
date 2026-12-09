@@ -43,6 +43,7 @@ from provsnap._core.inspecting import (
     profile_columns,
     render_markdown_report,
 )
+from provsnap._core.inspecting_html import render_html_report
 from provsnap._core.lock import Lock
 from provsnap._core.manifest import read_manifest as parse_manifest
 from provsnap._core.merkle import record_set_digest
@@ -75,11 +76,24 @@ _DEFAULT_PREVIEW_BYTES: Final = 400
 _MAX_PREVIEW_READ_BYTES: Final = 64 * 1024
 
 
+def _check_report_path(path: Path) -> None:
+    if path.name in {"", ".", ".."}:
+        msg = f"report path {str(path)!r} names no file"
+        raise UsageError(msg)
+    if path.exists() and path.is_dir():
+        msg = f"report path {str(path)!r} is a directory"
+        raise UsageError(msg)
+    if not path.parent.exists():
+        msg = f"report directory {str(path.parent)!r} does not exist"
+        raise UsageError(msg)
+
+
 def _check_inspect_options(
     *,
     sample: int,
     diagram: str,
     report_md: Path | None,
+    report_html: Path | None,
 ) -> DiagramFormat:
     if type(sample) is not int or sample < 0:
         msg = "sample must be a non-negative integer"
@@ -90,15 +104,9 @@ def _check_inspect_options(
         )
         raise UsageError(msg)
     if report_md is not None:
-        if report_md.name in {"", ".", ".."}:
-            msg = f"report path {str(report_md)!r} names no file"
-            raise UsageError(msg)
-        if report_md.exists() and report_md.is_dir():
-            msg = f"report path {str(report_md)!r} is a directory"
-            raise UsageError(msg)
-        if not report_md.parent.exists():
-            msg = f"report directory {str(report_md.parent)!r} does not exist"
-            raise UsageError(msg)
+        _check_report_path(report_md)
+    if report_html is not None:
+        _check_report_path(report_html)
     if diagram == "ascii":
         return "ascii"
     if diagram == "mermaid":
@@ -120,6 +128,7 @@ async def inspect_run(  # noqa: PLR0913 - explicit CLI/API inspection options
     raw_preview_bytes: int = _DEFAULT_PREVIEW_BYTES,
     diagram: str = "ascii",
     report_md: Path | None = None,
+    report_html: Path | None = None,
     environ: Mapping[str, str],
     run_options: RunOptions | None = None,
     notice: Notice | None = None,
@@ -139,6 +148,7 @@ async def inspect_run(  # noqa: PLR0913 - explicit CLI/API inspection options
         raw_preview_bytes: Maximum decoded characters per raw blob preview.
         diagram: Flow diagram format (`"ascii"`, `"mermaid"`, or `"none"`).
         report_md: Optional destination path for a standalone Markdown audit report.
+        report_html: Optional destination path for an offline interactive HTML report.
         environ: Process environment supplying settings and store location.
         run_options: Optional store open overrides for tests.
         notice: Optional callback receiving store waiting notices.
@@ -146,7 +156,12 @@ async def inspect_run(  # noqa: PLR0913 - explicit CLI/API inspection options
     Returns:
         The verified `InspectReport`.
     """
-    _check_inspect_options(sample=sample, diagram=diagram, report_md=report_md)
+    _check_inspect_options(
+        sample=sample,
+        diagram=diagram,
+        report_md=report_md,
+        report_html=report_html,
+    )
     with user_input():
         lock_bytes = await read_lock_file(lock)
         target_lock = await to_thread.run_sync(lambda: read_lock(lock_bytes))
@@ -199,6 +214,12 @@ async def inspect_run(  # noqa: PLR0913 - explicit CLI/API inspection options
         rng = random.SystemRandom()
         await to_thread.run_sync(
             lambda: _write_text_atomically(report_md, md_bytes, rng)
+        )
+    if report_html is not None:
+        html_bytes = render_html_report(report).encode("utf-8")
+        rng = random.SystemRandom()
+        await to_thread.run_sync(
+            lambda: _write_text_atomically(report_html, html_bytes, rng)
         )
     return report
 

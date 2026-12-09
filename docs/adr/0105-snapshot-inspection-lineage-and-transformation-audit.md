@@ -10,9 +10,10 @@ Accepted
 
 ## Decision in Brief
 
-We add `provsnap inspect LOCK` to the command-line interface, backed by pure lineage, audit, and diagram builders in `src/provsnap/_core/inspecting.py`, read-only store orchestration in `src/provsnap/_engine/inspecting.py`, and `read_snapshot_lock` in `src/provsnap/_store/snapshots.py`.
+We add `provsnap inspect LOCK` to the command-line interface, backed by pure lineage, audit, and diagram builders in `src/provsnap/_core/inspecting.py`, an offline interactive HTML5/SVG explorer renderer in `src/provsnap/_core/inspecting_html.py`, read-only store orchestration in `src/provsnap/_engine/inspecting.py`, and `read_snapshot_lock` in `src/provsnap/_store/snapshots.py`.
 Skeptical scientists can probe any raw or derived snapshot offline to view the full parent-to-child lineage graph, per-transformation row and schema deltas, and automatic parsing and binding-affinity quality audits.
-They can also inspect side-by-side raw-versus-transformed records (sampled or complete, filtered by CID, AID, heading, or `parser_rule`), decoded previews of raw upstream HTTP blobs, Mermaid `flowchart LR` and ASCII diagrams, JSON output, and standalone Markdown audit reports.
+They can also inspect side-by-side raw-versus-transformed records filtered by CID, AID, heading, or `parser_rule`, plus decoded previews of raw upstream HTTP blobs.
+Supported outputs include ASCII and Mermaid `flowchart LR` diagrams, JSON, standalone Markdown audit reports, and self-contained interactive HTML exploration pages.
 
 ## Context and Problem Statement
 
@@ -44,8 +45,9 @@ A dedicated `provsnap inspect` command keeps `verify` fast and focused on crypto
 
 - `src/provsnap/_store/snapshots.py` provides `read_snapshot_lock(root, snapshot_id)` bounded by `MAX_LOCK_SIZE` so `inspect_run` can walk `content.parents` through the store's checked file seam.
 - `src/provsnap/_core/inspecting.py` provides pure models (`LineageNode`, `RecordSetSummary`, `TransformDelta`, `ColumnProfile`, `ParseAuditSummary`, `BioaffinityAuditSummary`, `RecordTrace`, `ArtifactSummary`, `InspectReport`) and pure renderers (`render_ascii_flow`, `render_mermaid_flow`, `render_markdown_report`, `report_to_json`).
+- `src/provsnap/_core/inspecting_html.py` provides pure `render_svg_flow` and `render_html_report` functions for self-contained, zero-CDN HTML5 exploration pages with inline SVG lineage diagrams, tabbed panels, and client-side search, escaping upstream strings via `html.escape` and `</` JSON escaping.
 - `src/provsnap/_engine/inspecting.py` implements `inspect_run`, opening the store read-only (`open_read`), verifying every loaded table via `ParquetTableStore.load_verified_with_schema`, reading retrieval manifests via `read_manifest`, and reading optional bounded raw blob previews via `StoreBlobs.read_blob` (decompressing gzip headers safely when needed).
-- `src/provsnap/cli/commands.py` registers `provsnap inspect LOCK` with `--record-set`, `--sample`, `--all`, `--cid`, `--aid`, `--heading`, `--rule`, `--raw-preview`, `--diagram ascii|mermaid|none`, `--report-md PATH`, and `--json`.
+- `src/provsnap/cli/commands.py` registers `provsnap inspect LOCK` with `--record-set`, `--sample`, `--all`, `--cid`, `--aid`, `--heading`, `--rule`, `--raw-preview`, `--diagram ascii|mermaid|none`, `--report-md PATH`, `--report-html PATH`, and `--json`.
 - `render_mermaid_flow` emits valid `flowchart LR` syntax with quoted labels and no raw HTML tags, connecting upstream sources to root record sets and parent record sets through labeled transform nodes to derived record sets.
 
 ### Current Limitations and Rough Edges
@@ -62,8 +64,8 @@ A dedicated `provsnap inspect` command keeps `verify` fast and focused on crypto
 
 ### Confirmation
 
-- `tests/unit/core/test_inspecting.py` tests column profiling, transform deltas, parsing, and binding-affinity audits, filtered traces, ASCII flow, Mermaid `flowchart LR`, Markdown reports, and JSON serialization with over 95% branch coverage on `src/provsnap/_core/inspecting.py`.
-- `tests/unit/engine/test_inspect_run.py` tests end-to-end lineage walking, raw blob previews, Markdown report writing, validation errors, and CLI execution in text, Mermaid, and `--json` modes on both `asyncio` and `trio`.
+- `tests/unit/core/test_inspecting.py` tests column profiling, transform deltas, parsing, and binding-affinity audits, filtered traces, ASCII flow, Mermaid `flowchart LR`, Markdown reports, inline SVG/HTML reports (including script-injection escaping), and JSON serialization with over 95% branch coverage on `src/provsnap/_core/inspecting.py` and `src/provsnap/_core/inspecting_html.py`.
+- `tests/unit/engine/test_inspect_run.py` tests end-to-end lineage walking, raw blob previews, report writing for Markdown and HTML, validation errors, and CLI execution in text, Mermaid, and `--json` modes on both `asyncio` and `trio`.
 - Offline testing against our real PubChem ground-truth corpus confirmed full end-to-end inspection of real BindingDB, ChEMBL, and ADMET/SBDD snapshots.
 
 ## Pros and Cons of the Options
