@@ -949,7 +949,7 @@ headings = ["LogP"]
 @pytest.mark.anyio
 async def test_pointer_with_num_rows_and_prefetch_reuse() -> None:
     """`ExternalTableNumRows` pointers classify true; heading pages fetch once."""
-    assert PubchemAdapter.normalize_version == 2
+    assert PubchemAdapter.normalize_version == 3
     pointer_page = json.dumps(
         {
             "Annotations": {
@@ -1083,3 +1083,76 @@ def test_shipped_registry_covers_2026_12_09_pubchem_depositors() -> None:
         for rs in (ANNOTATIONS, "pubchem.annotation_compound_links"):
             assigned = assign_license(registry, rs, [{"source_dsn": dsn}])
             assert assigned.license == lic, (rs, dsn)
+
+
+def test_assay_summary_and_csv_preserve_experimental_and_result_metadata() -> None:
+    """Assay summary and CSV parsers preserve experimental and TID metadata."""
+    from provsnap.sources.pubchem.responses import (  # noqa: PLC0415
+        parse_assay_csv,
+        parse_assay_summaries,
+    )
+
+    summary_bytes = json.dumps(
+        {
+            "AssaySummaries": {
+                "AssaySummary": [
+                    {
+                        "AID": 1798641,
+                        "SourceName": "BindingDB",
+                        "SourceID": "BindingDB_2930_1",
+                        "Name": "CA Inhibition Assay",
+                        "Method": "confirmatory",
+                        "Version": 3,
+                        "Revision": 1,
+                        "HasScore": False,
+                        "NumberOfTIDs": 6,
+                        "SIDCountAll": 11,
+                        "CIDCountAll": 11,
+                        "CIDCountActive": 10,
+                        "Description": [
+                            "Stopped-flow CO2 hydration.",
+                            "Phenol red 557 nm.",
+                        ],
+                        "Protocol": ["1. Buffer pH 7.4", "2. Incubate 15 min"],
+                        "Comment": ["Active threshold <= 10 uM."],
+                        "LastDataChange": {"Year": 2024, "Month": 5, "Day": 1},
+                        "Target": [{"Accession": "P00915", "Name": "CA1"}],
+                    }
+                ]
+            }
+        }
+    ).encode("utf-8")
+    summaries = parse_assay_summaries(summary_bytes)
+    s = summaries["1798641"]
+    assert s.source_id == "BindingDB_2930_1"
+    assert s.description == "Stopped-flow CO2 hydration.\nPhenol red 557 nm."
+    assert s.protocol == "1. Buffer pH 7.4\n2. Incubate 15 min"
+    assert s.comment == "Active threshold <= 10 uM."
+    assert s.has_score is False
+    assert s.number_of_tids == 6
+    assert s.cid_count == 11
+    assert s.active_cid_count == 10
+
+    csv_bytes = (
+        b"PUBCHEM_RESULT_TAG,PUBCHEM_SID,PUBCHEM_CID,PUBCHEM_EXT_DATASOURCE_SMILES,"
+        b"PUBCHEM_ACTIVITY_OUTCOME,PUBCHEM_ACTIVITY_SCORE,PUBCHEM_ACTIVITY_URL,"
+        b"PUBCHEM_ASSAYDATA_COMMENT,Standard Type,PubChem Standard Value,Ki,"
+        b"Target Accession(s)\n"
+        b"RESULT_TYPE,,,,,,,,STRING,FLOAT,FLOAT,TARGET_NCBI_PROTEIN_ACCESSION\n"
+        b"RESULT_DESCR,,,,,,,,Standardized type,uM value,Raw Ki,Target acc\n"
+        b"RESULT_UNIT,,,,,,,,,MICROMOLAR,NANOMOLAR,\n"
+        b"RESULT_IS_ACTIVE_CONCENTRATION,,,,,,,,,1,,\n"
+        b"1,56464634,1983,CC(=O)Nc1ccc(O)cc1,Active,80,https://bindingdb.org/x,"
+        b"ok,Ki,10.2,10200,P00915\n"
+    )
+    rows, links = parse_assay_csv(csv_bytes, aid="1798641", version=3, revision=1)
+    assert len(rows) == 1
+    assert len(links) == 1
+    row = rows[0]
+    assert row.depositor_smiles == "CC(=O)Nc1ccc(O)cc1"
+    assert row.activity_url == "https://bindingdb.org/x"
+    meta = json.loads(row.result_metadata)
+    assert meta["PubChem Standard Value"]["unit"] == "MICROMOLAR"
+    assert meta["PubChem Standard Value"]["is_active_concentration"] == "1"
+    assert meta["Ki"]["unit"] == "NANOMOLAR"
+    assert meta["Target Accession(s)"]["type"] == "TARGET_NCBI_PROTEIN_ACCESSION"
