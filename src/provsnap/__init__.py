@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Scienting
 # SPDX-License-Identifier: Apache-2.0
-"""Hash-pinned lockfiles for biomedical and scientific data.
+"""Rebuild, verify, and cite the exact datasets behind your scientific results.
 
 The package exports:
 
