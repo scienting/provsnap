@@ -4,7 +4,9 @@
 
 import datetime as dt
 import json
+from collections.abc import Mapping
 from importlib.resources import files
+from typing import override
 
 import pytest
 
@@ -16,7 +18,7 @@ from provsnap._core.errors import (
 from provsnap._core.licensing import read_registry
 from provsnap._core.pubchem import SourceRow
 from provsnap._core.recipe import Listed, annotation_labels
-from provsnap.sources import Pin, PlannedRequest, ResponseClass
+from provsnap.sources import Pin, PlannedRequest, ResponseClass, Retrieved
 from provsnap.sources.pubchem import PubchemAdapter
 from provsnap.sources.pubchem.adapter import (
     ANNOTATIONS,
@@ -942,3 +944,142 @@ headings = ["LogP"]
             rows_by_rs[rs] = rows_by_rs.get(rs, 0) + batch.num_rows
     assert rows_by_rs[COMPOUNDS] == 1
     assert rows_by_rs[ANNOTATIONS] == 1
+
+
+@pytest.mark.anyio
+async def test_pointer_with_num_rows_and_prefetch_reuse() -> None:
+    """`ExternalTableNumRows` pointers classify true; heading pages fetch once."""
+    assert PubchemAdapter.normalize_version == 2
+    pointer_page = json.dumps(
+        {
+            "Annotations": {
+                "Page": 1,
+                "TotalPages": 2,
+                "Annotation": [
+                    {
+                        "ANID": 10,
+                        "SourceName": "HSDB",
+                        "Data": [
+                            {
+                                "Value": {
+                                    "ExternalTableName": "epapest",
+                                    "ExternalTableNumRows": 4,
+                                }
+                            }
+                        ],
+                        "LinkedRecords": {"CID": [2244]},
+                    }
+                ],
+            }
+        }
+    ).encode()
+    page2 = json.dumps(
+        {"Annotations": {"Page": 2, "TotalPages": 2, "Annotation": []}}
+    ).encode()
+
+    parsed = parse_heading_page(pointer_page, heading="LogP", heading_type="Compound")
+    assert parsed.annotations[0].is_pointer is True
+    assert parsed.annotations[0].external_table_name == "epapest"
+
+    class _CountingContext(FakeContext):
+        def __init__(
+            self,
+            *,
+            hosts: tuple[str, ...],
+            answers: Mapping[str | tuple[str, bytes], bytes],
+        ) -> None:
+            super().__init__(hosts=hosts, answers=answers)
+            self.api_urls: list[str] = []
+
+        @override
+        async def read_api(
+            self,
+            request: PlannedRequest | str,
+            *,
+            body: bytes | None = None,
+            content_type: str | None = None,
+        ) -> Retrieved:
+            url = request.url if isinstance(request, PlannedRequest) else request
+            self.api_urls.append(url)
+            return await super().read_api(request, body=body, content_type=content_type)
+
+    source_whole = Scenario.source_from_recipe(
+        PubchemAdapter,
+        """\
+name = "prefetch-reuse"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+headings = ["LogP"]
+""",
+    )
+    ctx = _CountingContext(
+        hosts=PubchemAdapter.hosts,
+        answers={
+            SOURCE_TABLE_URL: SOURCE_TABLE_CSV,
+            HEADINGS_LIST_URL: HEADINGS_JSON,
+            heading_page_url("LogP", "Compound", 1): pointer_page,
+            heading_page_url("LogP", "Compound", 2): page2,
+            (COMPOUND_DATES_URL, compound_batch_body(("2244",))): json.dumps(
+                {
+                    "InformationList": {
+                        "Information": [
+                            {
+                                "CID": 2244,
+                                "CreationDate": {"Year": 2005, "Month": 3, "Day": 25},
+                            }
+                        ]
+                    }
+                }
+            ).encode(),
+            (
+                COMPOUND_PROPERTY_URL,
+                compound_batch_body(("2244",)),
+            ): COMPOUNDS_CSV_SAMPLE,
+        },
+    )
+    adapter = PubchemAdapter()
+    pin = Pin(kind="rolling", as_of=None, release=None)
+    plan = await adapter.plan(ctx, source_whole, pin)
+    fetched = await adapter.fetch(ctx, plan)
+    assert len(fetched) == len(plan.requests)
+    # Each heading page URL must be fetched once total across plan() + fetch().
+    p1_url = heading_page_url("LogP", "Compound", 1)
+    p2_url = heading_page_url("LogP", "Compound", 2)
+    assert ctx.api_urls.count(p1_url) == 1
+    assert ctx.api_urls.count(p2_url) == 1
+
+
+def test_shipped_registry_covers_2026_12_09_pubchem_depositors() -> None:
+    """Expanded `registry.toml` assigns verified licenses and leaves unlisted safe."""
+    from provsnap._core.licensing import UNVERIFIED, assign_license  # noqa: PLC0415
+
+    raw = files("provsnap").joinpath("licenses", "registry.toml").read_bytes()
+    registry, _ = read_registry(raw)
+    assert registry.version == "2026-12-09"
+    expected = {
+        "25955": "CC0-1.0",
+        "12011": "CC0-1.0",
+        "ChEBI": "CC-BY-4.0",
+        "LipidMAPS": "CC-BY-4.0",
+        "30850": "CC-BY-4.0",
+        "15308": "CC-BY-SA-4.0",
+        "26953": "CC-BY-NC-4.0",
+        "28620": "CC-BY-NC-ND-4.0",
+        "14181": "CC-BY-NC-SA-3.0-IGO",
+        "24595": "CC-BY-NC-SA-3.0-IGO",
+        "11943": "LicenseRef-us-government-public-domain",
+        "11941": "LicenseRef-us-government-public-domain",
+        "23224": "LicenseRef-us-government-public-domain",
+        "26841": "LicenseRef-us-government-public-domain",
+        "27179": "LicenseRef-us-government-public-domain",
+        "NIST": UNVERIFIED,
+        "11944": UNVERIFIED,
+    }
+    for dsn, lic in expected.items():
+        for rs in (ANNOTATIONS, "pubchem.annotation_compound_links"):
+            assigned = assign_license(registry, rs, [{"source_dsn": dsn}])
+            assert assigned.license == lic, (rs, dsn)

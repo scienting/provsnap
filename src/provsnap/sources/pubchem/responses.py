@@ -253,6 +253,9 @@ class HeadingPage:
     annotations: tuple[RawAnnotation, ...]
 
 
+_POINTER_KEYS: Final = frozenset({"ExternalTableName", "ExternalTableNumRows"})
+
+
 def _extract_values(items: Sequence[object], what: str) -> tuple[str, str | None, bool]:
     values: list[JsonValue] = []
     external_table: str | None = None
@@ -267,7 +270,7 @@ def _extract_values(items: Sequence[object], what: str) -> tuple[str, str | None
         ext = val_map.get("ExternalTableName")
         if type(ext) is str and ext and external_table is None:
             external_table = ext
-        if keys != {"ExternalTableName"}:
+        if "ExternalTableName" not in keys or not (keys <= _POINTER_KEYS):
             all_pointer = False
         values.append(_as_json_value(val_map))
     if not values:
@@ -506,6 +509,15 @@ class CompoundRow:
     h_bond_acceptor_count: int | None
     rotatable_bond_count: int | None
     heavy_atom_count: int | None
+    iupac_name: str | None = None
+    monoisotopic_mass: str | None = None
+    isotope_atom_count: int | None = None
+    defined_atom_stereo_count: int | None = None
+    undefined_atom_stereo_count: int | None = None
+    defined_bond_stereo_count: int | None = None
+    undefined_bond_stereo_count: int | None = None
+    covalent_unit_count: int | None = None
+    fingerprint_2d: str | None = None
 
 
 def _opt_csv_str(row: Mapping[str, str | None], col: str) -> str | None:
@@ -600,6 +612,15 @@ def parse_compounds_csv(raw: bytes) -> dict[str, CompoundRow]:
             h_bond_acceptor_count=_opt_csv_int(entry, "HBondAcceptorCount"),
             rotatable_bond_count=_opt_csv_int(entry, "RotatableBondCount"),
             heavy_atom_count=_opt_csv_int(entry, "HeavyAtomCount"),
+            iupac_name=_opt_csv_str(entry, "IUPACName"),
+            monoisotopic_mass=_opt_csv_str(entry, "MonoisotopicMass"),
+            isotope_atom_count=_opt_csv_int(entry, "IsotopeAtomCount"),
+            defined_atom_stereo_count=_opt_csv_int(entry, "DefinedAtomStereoCount"),
+            undefined_atom_stereo_count=_opt_csv_int(entry, "UndefinedAtomStereoCount"),
+            defined_bond_stereo_count=_opt_csv_int(entry, "DefinedBondStereoCount"),
+            undefined_bond_stereo_count=_opt_csv_int(entry, "UndefinedBondStereoCount"),
+            covalent_unit_count=_opt_csv_int(entry, "CovalentUnitCount"),
+            fingerprint_2d=_opt_csv_str(entry, "Fingerprint2D"),
         )
     return rows
 

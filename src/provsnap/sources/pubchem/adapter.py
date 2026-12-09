@@ -173,6 +173,15 @@ COMPOUND_PROPERTIES: Final = (
     "HBondAcceptorCount",
     "RotatableBondCount",
     "HeavyAtomCount",
+    "IUPACName",
+    "MonoisotopicMass",
+    "IsotopeAtomCount",
+    "DefinedAtomStereoCount",
+    "UndefinedAtomStereoCount",
+    "DefinedBondStereoCount",
+    "UndefinedBondStereoCount",
+    "CovalentUnitCount",
+    "Fingerprint2D",
 )
 COMPOUND_PROPERTY_URL: Final = (
     f"{HOST}/rest/pug/compound/cid/property/{','.join(COMPOUND_PROPERTIES)}/CSV"
@@ -233,6 +242,15 @@ COMPOUNDS_SCHEMA = pa.schema(
         pa.field("h_bond_acceptor_count", pa.int64(), nullable=True),
         pa.field("rotatable_bond_count", pa.int64(), nullable=True),
         pa.field("heavy_atom_count", pa.int64(), nullable=True),
+        pa.field("iupac_name", pa.string(), nullable=True),
+        pa.field("monoisotopic_mass", pa.string(), nullable=True),
+        pa.field("isotope_atom_count", pa.int64(), nullable=True),
+        pa.field("defined_atom_stereo_count", pa.int64(), nullable=True),
+        pa.field("undefined_atom_stereo_count", pa.int64(), nullable=True),
+        pa.field("defined_bond_stereo_count", pa.int64(), nullable=True),
+        pa.field("undefined_bond_stereo_count", pa.int64(), nullable=True),
+        pa.field("covalent_unit_count", pa.int64(), nullable=True),
+        pa.field("fingerprint_2d", pa.string(), nullable=True),
     ]
 )
 
@@ -644,7 +662,7 @@ class PubchemAdapter(BaseAdapter):
 
     id: str = "pubchem"
     hosts: tuple[str, ...] = HOSTS
-    normalize_version: int = 1
+    normalize_version: int = 2
     record_sets: Mapping[str, RecordSetDeclaration] = MappingProxyType(
         {
             COMPOUNDS: _COMPOUNDS_DECLARATION,
@@ -669,6 +687,7 @@ class PubchemAdapter(BaseAdapter):
         self._registry: Registry | None = None
         self._license_cache: dict[str | None, str] = {}
         self._plan_targets: dict[tuple[str, bytes | None], _PlanTarget] = {}
+        self._prefetched: dict[tuple[str, bytes | None], Retrieved] = {}
         self._compound_dates: dict[str, dt.date | None] = {}
         self._assay_summaries: dict[str, AssaySummary] = {}
         self._options: _ParsedOptions | None = None
@@ -926,7 +945,7 @@ class PubchemAdapter(BaseAdapter):
         collected: list[Annotation] = []
         for heading_obj in headings:
             h_key = (heading_obj.heading, heading_obj.heading_type)
-            page1 = await _read_heading_page_opt(
+            page1 = await self._read_heading_page_opt(
                 context, heading_obj.heading, heading_obj.heading_type, 1
             )
             page1_cache[h_key] = page1
@@ -947,7 +966,7 @@ class PubchemAdapter(BaseAdapter):
     ) -> list[Annotation]:
         out = [self._to_core_annotation(raw)[0] for raw in page1.annotations]
         for page_num in range(2, page1.total_pages + 1):
-            extra = await _read_heading_page_opt(
+            extra = await self._read_heading_page_opt(
                 context, heading_obj.heading, heading_obj.heading_type, page_num
             )
             if extra is None:
@@ -1042,7 +1061,7 @@ class PubchemAdapter(BaseAdapter):
             None, options.compounds_part, listed_headings, run="recipe"
         )
         named_headings = read_c.compounds or ()
-        extra_pages = await _count_extra_heading_pages(
+        extra_pages = await self._count_extra_heading_pages(
             context, named_headings, page1_cache, whole_planned
         )
         if extra_pages <= len(selected_named):
@@ -1105,6 +1124,7 @@ class PubchemAdapter(BaseAdapter):
 
     def _reset_run_state(self) -> None:
         self._plan_targets = {}
+        self._prefetched = {}
         self._compound_dates = {}
         self._assay_summaries = {}
         self._options = None
@@ -1141,6 +1161,65 @@ class PubchemAdapter(BaseAdapter):
             )
         else:
             self._named_reads = frozenset(named_readers.keys())
+
+    async def _read_heading_page_opt(
+        self,
+        context: AdapterContext,
+        heading: str,
+        heading_type: str,
+        page: int,
+    ) -> HeadingPage | None:
+        req = PlannedRequest(
+            url=heading_page_url(heading, heading_type, page),
+            response_class=ResponseClass.API,
+            normalized=True,
+        )
+        try:
+            retrieved = await context.read_api(req)
+        except UpstreamError as err:
+            if err.status == _NOT_FOUND:
+                return None
+            raise
+        if retrieved.body is None:  # pragma: no cover - `read_api` returns bytes
+            msg = "PubChem heading page returned no body"
+            raise InternalError(msg)
+        self._prefetched[(req.url, req.body)] = retrieved
+        return parse_heading_page(
+            retrieved.body, heading=heading, heading_type=heading_type
+        )
+
+    async def _count_extra_heading_pages(
+        self,
+        context: AdapterContext,
+        headings: Sequence[Heading],
+        page1_cache: dict[tuple[str, str], HeadingPage | None],
+        whole_planned: set[tuple[str, str]],
+    ) -> int:
+        extra = 0
+        for heading_obj in headings:
+            h_key = (heading_obj.heading, heading_obj.heading_type)
+            if h_key not in page1_cache:
+                page1_cache[h_key] = await self._read_heading_page_opt(
+                    context, heading_obj.heading, heading_obj.heading_type, 1
+                )
+            page1 = page1_cache[h_key]
+            if page1 is not None and h_key not in whole_planned:
+                extra += page1.total_pages
+        return extra
+
+    @override
+    async def fetch(self, context: AdapterContext, plan: Plan) -> tuple[Retrieved, ...]:
+        """Reuse prefetched heading pages and send remaining requests (ADR 0102)."""
+        retrieved: list[Retrieved] = []
+        for request in plan.requests:
+            cached = self._prefetched.get((request.url, request.body))
+            if cached is not None and cached.request == request:
+                retrieved.append(cached)
+            elif request.response_class is ResponseClass.API:
+                retrieved.append(await context.read_api(request))
+            else:
+                retrieved.append(await context.download(request))
+        return tuple(retrieved)
 
     @override
     async def normalize(
@@ -1431,25 +1510,6 @@ def _plan_compound_batches(
         )
 
 
-async def _count_extra_heading_pages(
-    context: AdapterContext,
-    headings: Sequence[Heading],
-    page1_cache: dict[tuple[str, str], HeadingPage | None],
-    whole_planned: set[tuple[str, str]],
-) -> int:
-    extra = 0
-    for heading_obj in headings:
-        h_key = (heading_obj.heading, heading_obj.heading_type)
-        if h_key not in page1_cache:
-            page1_cache[h_key] = await _read_heading_page_opt(
-                context, heading_obj.heading, heading_obj.heading_type, 1
-            )
-        page1 = page1_cache[h_key]
-        if page1 is not None and h_key not in whole_planned:
-            extra += page1.total_pages
-    return extra
-
-
 async def _plan_assay_csv(  # noqa: PLR0913 - internal planner helper
     context: AdapterContext,
     *,
@@ -1499,25 +1559,6 @@ async def _plan_assay_csv(  # noqa: PLR0913 - internal planner helper
 def _entry_passes(entry: HeadingEntry, ann: Annotation, dsn: str | None) -> bool:
     return entry.sources.passes(dsn) and (
         entry.labels is None or ann.license in entry.labels
-    )
-
-
-async def _read_heading_page_opt(
-    context: AdapterContext, heading: str, heading_type: str, page: int
-) -> HeadingPage | None:
-    try:
-        retrieved = await context.read_api(
-            heading_page_url(heading, heading_type, page)
-        )
-    except UpstreamError as err:
-        if err.status == _NOT_FOUND:
-            return None
-        raise
-    if retrieved.body is None:  # pragma: no cover - `read_api` returns bytes
-        msg = "PubChem heading page returned no body"
-        raise InternalError(msg)
-    return parse_heading_page(
-        retrieved.body, heading=heading, heading_type=heading_type
     )
 
 
@@ -1660,6 +1701,15 @@ def _compounds_batch(
         "h_bond_acceptor_count": [r.h_bond_acceptor_count for r in rows],
         "rotatable_bond_count": [r.rotatable_bond_count for r in rows],
         "heavy_atom_count": [r.heavy_atom_count for r in rows],
+        "iupac_name": [r.iupac_name for r in rows],
+        "monoisotopic_mass": [r.monoisotopic_mass for r in rows],
+        "isotope_atom_count": [r.isotope_atom_count for r in rows],
+        "defined_atom_stereo_count": [r.defined_atom_stereo_count for r in rows],
+        "undefined_atom_stereo_count": [r.undefined_atom_stereo_count for r in rows],
+        "defined_bond_stereo_count": [r.defined_bond_stereo_count for r in rows],
+        "undefined_bond_stereo_count": [r.undefined_bond_stereo_count for r in rows],
+        "covalent_unit_count": [r.covalent_unit_count for r in rows],
+        "fingerprint_2d": [r.fingerprint_2d for r in rows],
     }
     return pa.RecordBatch.from_pydict(columns, schema=COMPOUNDS_SCHEMA)
 

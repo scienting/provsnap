@@ -23,7 +23,7 @@ import re
 import zlib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Protocol
 
 from provsnap._core.errors import UpstreamError
 from provsnap.sources.pubchem.responses import CompoundRow
@@ -130,7 +130,13 @@ def verify_ncbi_md5(data: bytes, md5_text: bytes, *, filename: str) -> None:
         raise UpstreamError(msg)
 
 
-def _decompress_one(decompressor: zlib._Decompress, data: bytes) -> Iterator[bytes]:
+class _Decompressor(Protocol):
+    @property
+    def unconsumed_tail(self) -> bytes: ...
+    def decompress(self, data: bytes, /, max_length: int = ...) -> bytes: ...
+
+
+def _decompress_one(decompressor: _Decompressor, data: bytes) -> Iterator[bytes]:
     out = decompressor.decompress(data, _DECOMPRESS_CHUNK)
     if out:
         yield out
@@ -347,6 +353,15 @@ def _compound_from_sd_tags(tags: dict[str, list[str]]) -> CompoundRow:
         h_bond_acceptor_count=_tag_int(tags, "PUBCHEM_CACTVS_HBOND_ACCEPTOR"),
         rotatable_bond_count=_tag_int(tags, "PUBCHEM_CACTVS_ROTATABLE_BOND"),
         heavy_atom_count=_tag_int(tags, "PUBCHEM_HEAVY_ATOM_COUNT"),
+        iupac_name=_tag_str(tags, "PUBCHEM_IUPAC_NAME"),
+        monoisotopic_mass=_tag_str(tags, "PUBCHEM_MONOISOTOPIC_WEIGHT"),
+        isotope_atom_count=_tag_int(tags, "PUBCHEM_ISOTOPIC_ATOM_COUNT"),
+        defined_atom_stereo_count=_tag_int(tags, "PUBCHEM_ATOM_DEF_STEREO_COUNT"),
+        undefined_atom_stereo_count=_tag_int(tags, "PUBCHEM_ATOM_UDEF_STEREO_COUNT"),
+        defined_bond_stereo_count=_tag_int(tags, "PUBCHEM_BOND_DEF_STEREO_COUNT"),
+        undefined_bond_stereo_count=_tag_int(tags, "PUBCHEM_BOND_UDEF_STEREO_COUNT"),
+        covalent_unit_count=_tag_int(tags, "PUBCHEM_COMPONENT_COUNT"),
+        fingerprint_2d=_tag_str(tags, "PUBCHEM_CACTVS_SUBSKEYS"),
     )
 
 
@@ -469,7 +484,8 @@ def _parse_bioactivity_tsv_row(
         raise UpstreamError(msg)
     cid_raw = _tsv_cell(fields, col_index, "CID")
     cid = str(int(cid_raw)) if cid_raw is not None and cid_raw.isdigit() else None
-    val = _parse_activity_value(_tsv_cell(fields, col_index, "Activity Value [uM]"))
+    val_raw = _tsv_cell_any(fields, col_index, "Activity Value", "Activity Value [uM]")
+    val = _parse_activity_value(val_raw)
     idx = per_aid_seq.get(aid, 0) + 1
     per_aid_seq[aid] = idx
     return BioactivitySummaryRow(
@@ -481,9 +497,11 @@ def _parse_bioactivity_tsv_row(
         activity_name=_tsv_cell(fields, col_index, "Activity Name"),
         activity_qualifier=_tsv_cell(fields, col_index, "Activity Qualifier"),
         activity_value_um=val,
-        target_accession=_tsv_cell(fields, col_index, "Target Accession"),
-        target_gene_id=_tsv_cell(fields, col_index, "Target GeneID"),
-        tax_id=_tsv_cell(fields, col_index, "TaxID"),
+        target_accession=_tsv_cell_any(
+            fields, col_index, "Protein Accession", "Target Accession"
+        ),
+        target_gene_id=_tsv_cell_any(fields, col_index, "Gene ID", "Target GeneID"),
+        tax_id=_tsv_cell_any(fields, col_index, "Target TaxID", "TaxID"),
     )
 
 
@@ -507,3 +525,13 @@ def _tsv_cell(fields: list[str], col_index: dict[str, int], name: str) -> str | 
         return None
     value = fields[idx].strip()
     return value or None
+
+
+def _tsv_cell_any(
+    fields: list[str], col_index: dict[str, int], *names: str
+) -> str | None:
+    for name in names:
+        value = _tsv_cell(fields, col_index, name)
+        if value is not None:
+            return value
+    return None
