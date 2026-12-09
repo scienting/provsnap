@@ -1,0 +1,31 @@
+name = "pubchem-admet-starter"
+version = "1"
+
+[[source]]
+id = "pubchem"
+
+[source.select]
+record_sets = ["compounds", "annotations", "annotation_compound_links"]
+
+[source.select.compounds]
+ids = ["2244", "3672", "2519", "1983"]
+
+[[source.select.compounds.headings]]
+heading = "LogP"
+sources = { include = ["Hazardous Substances Data Bank (HSDB)", "SangsterLogP"] }
+
+[[source.select.compounds.headings]]
+heading = "Solubility"
+sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
+
+[[source.select.compounds.headings]]
+heading = "Dissociation Constants"
+sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
+
+[[source.select.compounds.headings]]
+heading = "Vapor Pressure"
+sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
+
+[[source.select.compounds.headings]]
+heading = "Non-Human Toxicity Values"
+sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }

@@ -110,3 +110,5 @@ Each record ends with its open questions, and a question that deserves significa
 | [0099](0099-chembl-adapter.md) | The ChEMBL SQLite Release Adapter and Query Sandbox | Sources and Storage | Accepted |
 | [0100](0100-diff-derive-and-export.md) | Snapshot Diffing, Deterministic Derivations, and Licensed Export | Architecture | Accepted |
 | [0101](0101-0-1-release-reconciliation-and-positioning.md) | Release 0.1 Reconciliation, Open-Core Positioning, and Provisional Adapter Extensions | Product and Scope | Accepted |
+| [0102](0102-pubchem-descriptors-pointers-and-prefetch.md) | Expanded PubChem Compound Descriptors, Pointer Classification, and Prefetch Reuse | Sources and Storage | Accepted |
+| [0103](0103-pubchem-json-unpacking-annotation-parsers.md) | JSON-Unpacking, Source-Aware PubChem Annotation Parsers | Sources and Storage | Accepted |

@@ -102,7 +102,7 @@ Provsnap ships four public data adapters plus an offline `fixture` adapter for l
 
 ### PubChem API (`pubchem`)
 
-Pin compound descriptors, PUG View annotations, and version-pinned BioAssays with per-depositor license tagging via `source_dsn`.
+Pin 24 cross-path-equal compound descriptors, PUG View annotations, and version-pinned BioAssays with per-depositor license tagging via `source_dsn` (see the [PubChem Annotations Guide](guides/pubchem-annotations.md) for ADMET, SBDD, and toxicology headings).
 
 ```toml
 name = "pubchem-aspirin"

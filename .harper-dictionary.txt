@@ -1,5 +1,8 @@
 A.
 ABNF
+adducts
+ADE
+ADMET
 ADR
 adr
 ADRs
@@ -15,6 +18,7 @@ anyio's
 Apicurio
 Apicurio's
 APPNOTE
+AqSolDB
 ArchUnit
 Args
 Asciidoctor
@@ -24,6 +28,7 @@ Astral's
 AstraZeneca
 asyncio
 asyncio's
+ATC
 ATCvet
 authorizer
 autodoc
@@ -43,6 +48,7 @@ Bassi
 Batchelder's
 Bazel
 Bazel's
+BCF
 binary64
 BinaryCIF
 BindingDB
@@ -67,6 +73,8 @@ Burnham's
 C.
 C0
 C1
+Caco2
+CACTVS
 CADD
 callables
 canonicalization
@@ -78,6 +86,7 @@ CBOR
 CC0
 CC0's
 CCD
+CCS
 CD
 certifi
 cfg
@@ -134,6 +143,7 @@ Derandomizing
 derandomizing
 DiffReport
 Diffutils
+DILI
 DIMVA
 doctest
 doctests
@@ -145,6 +155,8 @@ DORA
 Driessen
 Driessen's
 DrugBank
+DrugBank's
+DrugCentral
 DSN
 DSNs
 DTZ
@@ -154,6 +166,8 @@ DVC
 DVC's
 E.
 EBI
+Ecotoxicity
+ecotoxicity
 Ed25519
 Ed448
 EdDSA
@@ -169,8 +183,8 @@ Eszett
 ETag
 ETags
 EU
-Exposomics
 ExportResult
+Exposomics
 F.
 FASTA
 feedstocks
@@ -210,6 +224,8 @@ HSDB's
 httpoxy
 httpx
 httpx2
+Hydrophobicity
+hydrophobicity
 Hyrum
 Hyrum's
 I.
@@ -260,11 +276,14 @@ KEPs
 Kernighan
 Kernighan's
 Ki
+Koc
+Kovats
 Kubo
 Kulkarni
 lakeFS
 Landlock
 LD
+LEL
 Leveson
 LF
 LFS
@@ -272,10 +291,13 @@ libiconv
 LicenseRef
 LicenseReport
 ligand
+lipophilicity
 LockResult
 LogP
 Loguru
 Longpre
+lookbehinds
+LTKB
 Luo
 Luu's
 LWN
@@ -321,6 +343,8 @@ mlcroissant's
 mmCIF
 MMseqs2
 ModelServer
+mol
+monoisotopic
 monophosphate
 Monotonicity
 MPL
@@ -344,6 +368,7 @@ Nextflow
 NFD
 NFKC
 NFKD
+NFPA
 NFS
 niquests
 NIST
@@ -365,6 +390,7 @@ Nüst
 OCI
 ODbL
 ODC
+OEL
 OIDC
 OLPC
 OLPC's
@@ -384,6 +410,7 @@ ORT
 OS
 OSDI
 OWASP
+Papp
 pathspecs
 PDB
 PDB's
@@ -393,6 +420,8 @@ PDBx
 PDDL
 PDM
 Petrović
+Physicochemical
+physicochemical
 PID
 Pillai
 pixi
@@ -406,6 +435,10 @@ positionally
 Postel's
 Precedings
 precisions
+Prefetch
+prefetch
+Prefetched
+prefetched
 preimage
 Prlić
 proleptic
@@ -458,6 +491,7 @@ R2
 Rauber
 RCSB
 RCSB's
+RDKit
 RE2
 readline
 recompression
@@ -486,6 +520,7 @@ Rothman's
 RubyGems
 S3
 SangsterLogP
+SBDD
 SC
 ScanCode
 Schreiner
@@ -502,6 +537,7 @@ Scripps
 scverse
 SDF
 sdist
+SDQ
 SEGUID
 SEIP
 selenocysteine
@@ -531,6 +567,9 @@ Snakefiles
 Snakemake
 Snyk's
 SPDX
+stereocenter
+Stereochemistry
+stereochemistry
 strandedness
 StrictYAML
 Stringprep
@@ -569,6 +608,7 @@ UCUM
 ultralytics
 umask
 unannotated
+uncached
 unclosed
 undescribed
 unexamined
@@ -578,11 +618,14 @@ UniProtKB
 UniRef
 UniRef100
 UNIX
+unpacker
+unparsed
 Unported
 unrouted
 urllib
 urllib3
 USENIX
+USGS
 UTF
 UTS
 uv

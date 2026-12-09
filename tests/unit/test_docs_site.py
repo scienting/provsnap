@@ -157,6 +157,13 @@ def test_every_recipe_example_in_user_guides_normalizes() -> None:
         chembl_src_ids=("1", "37"),
         pubchem_sources=(
             SourceRow(dsn="11933", name="Hazardous Substances Data Bank (HSDB)"),
+            SourceRow(dsn="30850", name="SangsterLogP"),
+            SourceRow(dsn="ChEMBL", name="ChEMBL"),
+            SourceRow(dsn="15308", name="DrugCentral"),
+            SourceRow(dsn="23819", name="NORMAN Suspect List Exchange"),
+            SourceRow(dsn="24584", name="FDA Liver Toxicity Knowledge Base (LTKB)"),
+            SourceRow(dsn="BindingDB", name="BindingDB"),
+            SourceRow(dsn="12011", name="Protein Data Bank in Europe (PDBe)"),
         ),
     )
     guides = [DOCS / "quickstart.md", *sorted((DOCS / "guides").glob("*.md"))]
@@ -195,6 +202,13 @@ def test_every_starter_recipe_in_examples_normalizes_and_fixture_runs(
         chembl_src_ids=("1", "37"),
         pubchem_sources=(
             SourceRow(dsn="11933", name="Hazardous Substances Data Bank (HSDB)"),
+            SourceRow(dsn="30850", name="SangsterLogP"),
+            SourceRow(dsn="ChEMBL", name="ChEMBL"),
+            SourceRow(dsn="15308", name="DrugCentral"),
+            SourceRow(dsn="23819", name="NORMAN Suspect List Exchange"),
+            SourceRow(dsn="24584", name="FDA Liver Toxicity Knowledge Base (LTKB)"),
+            SourceRow(dsn="BindingDB", name="BindingDB"),
+            SourceRow(dsn="12011", name="Protein Data Bank in Europe (PDBe)"),
         ),
     )
     examples_dir = ROOT / "examples"

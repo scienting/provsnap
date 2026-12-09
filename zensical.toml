@@ -11,6 +11,7 @@ nav = [
   { "Quickstart" = "quickstart.md" },
   { "Guides" = [
     "guides/hpc-and-benchmarks.md",
+    "guides/pubchem-annotations.md",
   ] },
   { "API Reference" = "api.md" },
   { "Lock-File Specification" = [
@@ -111,6 +112,8 @@ nav = [
       "adr/0097-huggingface-hub-adapter.md",
       "adr/0098-bundle-format-and-sync.md",
       "adr/0099-chembl-adapter.md",
+      "adr/0102-pubchem-descriptors-pointers-and-prefetch.md",
+      "adr/0103-pubchem-json-unpacking-annotation-parsers.md",
     ] },
     { "Toolchain" = [
       "adr/0039-toolchain-pixi-hatchling-ruff.md",

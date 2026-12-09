@@ -9,6 +9,9 @@ Every `.toml` recipe here is parsed and normalized automatically in `tests/unit/
 | `walkthrough_offline.py` | `fixture` | Complete Python API walkthrough (`lock` -> `verify` -> `licenses` -> `read_table` -> `derive` -> `diff` -> `bundle` -> `sync` -> `export`). |
 | `pdb-kinase.toml` | `rcsb` | Pin RCSB PDB entries, polymer entities, and `mmcif` coordinate files as of a fixed calendar date, then materialize `.cif.gz` files for `PyMOL`. |
 | `pubchem-solubility.toml` | `pubchem` | Pin PubChem compounds plus HSDB `LogP` and `Solubility` annotations, then parse units and merge duplicates with `provsnap derive`. |
+| `pubchem-admet.toml` | `pubchem` | Pin PubChem 24-descriptor compounds plus commercial-clean HSDB and SangsterLogP ADMET, physicochemical, and toxicity annotations. |
+| `pubchem-sbdd-tox.toml` | `pubchem` | Pin PubChem clinical phase, black-box warning, DrugCentral, ATC code, and LTKB liver-injury annotations for an SBDD compound panel. |
+| `pubchem-binding-affinity.toml` | `pubchem` | Pin versioned BindingDB and ChEMBL `Ki`/`Kd` BioAssays (`bioactivities` plus target links) alongside compounds and PDBe 3D structure codes. |
 | `chembl-egfr.toml` | `chembl` | Pin a numbered ChEMBL SQLite release and run a declarative `SELECT` query inside the read-only SQLite sandbox. |
 | `hf-dataset.toml` | `huggingface` | Pin a Hugging Face Hub dataset to an exact 40-character Git commit SHA and materialize verified repository files. |
 | `multi-source-cadd.toml` | `rcsb`, `pubchem` | Combine 3D protein structures and compound property annotations into a single cross-modality lockfile. |
