@@ -6,10 +6,11 @@ Every `.toml` recipe here is parsed and normalized automatically in `tests/unit/
 | File | Adapter(s) | What It Demonstrates |
 | --- | --- | --- |
 | `fixture-offline.toml` | `fixture` | Zero-network 60-second demo: lock, verify, inspect licenses, derive, bundle, and export. |
+| `offline-pubchem/` | `pubchem` | Zero-network real public-domain PubChem bundle (`raw.lock` and `raw.bundle.zip`) for compounds, label-filtered annotations, and NIH/NCATS BioAssays. |
 | `walkthrough_offline.py` | `fixture` | Complete Python API walkthrough (`lock` -> `verify` -> `licenses` -> `read_table` -> `derive` -> `diff` -> `bundle` -> `sync` -> `export`). |
 | `pdb-kinase.toml` | `rcsb` | Pin RCSB PDB entries, polymer entities, and `mmcif` coordinate files as of a fixed calendar date, then materialize `.cif.gz` files for `PyMOL`. |
 | `pubchem-solubility.toml` | `pubchem` | Pin PubChem compounds plus HSDB `LogP` and `Solubility` annotations, then parse units and merge duplicates with `provsnap derive`. |
-| `pubchem-admet.toml` | `pubchem` | Pin PubChem 24-descriptor compounds plus commercial-clean HSDB and SangsterLogP ADMET, physicochemical, and toxicity annotations. |
+| `pubchem-admet.toml` | `pubchem` | Pin PubChem 24-descriptor compounds plus license-label-filtered (`CC0-1.0`, US public domain, `CC-BY-4.0`) ADMET, physicochemical, and toxicity annotations. |
 | `pubchem-sbdd-tox.toml` | `pubchem` | Pin PubChem clinical phase, black-box warning, DrugCentral, ATC code, and LTKB liver-injury annotations for an SBDD compound panel. |
 | `pubchem-binding-affinity.toml` | `pubchem` | Pin versioned BindingDB and ChEMBL `Ki`/`Kd` BioAssays (`bioactivities` plus target links) alongside compounds and PDBe 3D structure codes. |
 | `chembl-egfr.toml` | `chembl` | Pin a numbered ChEMBL SQLite release and run a declarative `SELECT` query inside the read-only SQLite sandbox. |
@@ -37,6 +38,28 @@ python examples/walkthrough_offline.py
 ```
 
 This runs the entire lifecycle in a temporary directory and prints the resulting `snapshot_id`, license verdict, derived snapshot IDs, bundle sync confirmation, and exported file paths.
+
+### Offline Public-Domain PubChem Bundle (Real Data, Zero Network)
+
+Sync the committed strictly public-domain PubChem bundle (`CC0-1.0` and `LicenseRef-us-government-public-domain`), derive analysis-ready annotation and binding-affinity Parquet tables, and open an offline HTML pipeline explorer without making any API requests:
+
+```bash
+provsnap sync examples/offline-pubchem/raw.lock \
+  --from examples/offline-pubchem/raw.bundle.zip
+provsnap derive examples/offline-pubchem/raw.lock \
+  --transform pubchem_compound_annotations \
+  --output pubchem-annotations.lock
+provsnap derive examples/offline-pubchem/raw.lock \
+  --transform pubchem_bioaffinity_table \
+  --output pubchem-bioaffinity.lock
+provsnap inspect pubchem-annotations.lock \
+  --all --report-html annotations-explorer.html
+provsnap inspect pubchem-bioaffinity.lock \
+  --all --report-html bioaffinity-explorer.html
+provsnap export pubchem-bioaffinity.lock ./bioaffinity-parquet --paper-kit
+```
+
+See [`offline-pubchem/README.md`](offline-pubchem/README.md) for details on the included compounds, label-filtered headings, and NIH/NCATS assays.
 
 ## 2. RCSB PDB Structures for PyMOL
 

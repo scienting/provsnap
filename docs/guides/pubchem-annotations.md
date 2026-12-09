@@ -41,11 +41,12 @@ The shipped license registry (`src/provsnap/licenses/registry.toml`, version `20
 - **Noncommercial depositors** include `DrugBank` (`CC-BY-NC-4.0`), `Human Metabolome Database (HMDB)` (`CC-BY-NC-4.0`), `IUPAC Digitized pKa Dataset` (`CC-BY-NC-4.0`), `WHO ATC` (`CC-BY-NC-4.0`), `StatPearls` (`CC-BY-NC-ND-4.0`), `Joint FAO/WHO Expert Committee on Food Additives (JECFA)` (`CC-BY-NC-SA-3.0-IGO`), and `WHO Model Lists of Essential Medicines` (`CC-BY-NC-SA-3.0-IGO`).
 - **Unlisted depositors** such as `NIST Mass Spectrometry Data Center`, `CAMEO Chemicals`, `Haz-Map`, `Toxin and Toxin Target Database (T3DB)`, `CCSbase`, and commercial literature publishers have mixed, custom, or proprietary terms and stay conservatively tagged as `LicenseRef-provsnap-unverified`.
 
-You can filter by depositor or by license label directly inside a recipe, or lock everything first and split commercial and academic subsets later with `provsnap derive --transform license_filter`.
+You do not need to list depositor names such as HSDB manually.
+Pass `labels = [...]` on any heading to include every depositor in `registry.toml` carrying those licenses automatically, or omit filters altogether and split commercial and academic subsets later with `provsnap derive --transform license_filter`.
 
 ## Starter Recipe: Commercial-Clean ADMET and Physicochemical Properties
 
-This recipe locks compounds alongside `LogP`, `Solubility`, `Dissociation Constants`, `Vapor Pressure`, and `Non-Human Toxicity Values` restricted to verified public-domain and `CC-BY-4.0` depositors.
+This recipe locks compounds alongside `LogP`, `Solubility`, `Dissociation Constants`, `Vapor Pressure`, and `Non-Human Toxicity Values` restricted by license `labels` to verified public-domain and `CC-BY-4.0` depositors (automatically capturing HSDB, FDA, EPA, `NIOSH`, SangsterLogP, and other permissive sources without naming each depositor).
 
 ```toml
 name = "pubchem-admet-commercial"
@@ -59,26 +60,13 @@ record_sets = ["compounds", "annotations", "annotation_compound_links"]
 
 [source.select.compounds]
 ids = ["2244", "3672", "2519", "1983"]
-
-[[source.select.compounds.headings]]
-heading = "LogP"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)", "SangsterLogP"] }
-
-[[source.select.compounds.headings]]
-heading = "Solubility"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
-
-[[source.select.compounds.headings]]
-heading = "Dissociation Constants"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
-
-[[source.select.compounds.headings]]
-heading = "Vapor Pressure"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
-
-[[source.select.compounds.headings]]
-heading = "Non-Human Toxicity Values"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
+headings = [
+  { heading = "LogP", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+  { heading = "Solubility", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+  { heading = "Dissociation Constants", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+  { heading = "Vapor Pressure", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+  { heading = "Non-Human Toxicity Values", labels = ["CC0-1.0", "LicenseRef-us-government-public-domain", "CC-BY-4.0"] },
+]
 ```
 
 Lock the recipe, inspect licenses, derive an analysis-ready compound-annotation Parquet table, and export it with Croissant 1.1 metadata:
@@ -309,3 +297,14 @@ provsnap inspect admet-analysis.lock --cid 2244 --json
 
 Use `--diagram ascii` (default), `--diagram mermaid`, or `--diagram none` to control data-flow visualization, and `--sample N` or `--all` to control how many matching rows are traced.
 Pass `--report-md PATH` to save a shareable Markdown report, or `--report-html PATH` to generate a self-contained offline HTML5 explorer page with an inline SVG diagram, tabbed audits, and live search alongside your exported Parquet tables.
+
+To try the entire `sync`, `verify`, `derive`, `inspect --report-html`, and `export` pipeline immediately with real public-domain PubChem compounds, annotations, and NIH/NCATS BioAssays and zero network access, start from `examples/offline-pubchem/`:
+
+```bash
+provsnap sync examples/offline-pubchem/raw.lock \
+  --from examples/offline-pubchem/raw.bundle.zip
+provsnap derive examples/offline-pubchem/raw.lock \
+  --transform pubchem_compound_annotations --output pubchem-annotations.lock
+provsnap inspect pubchem-annotations.lock \
+  --all --report-html annotations-explorer.html
+```

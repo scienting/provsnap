@@ -1,0 +1,355 @@
+{
+  "lock_version": 1,
+  "snapshot_id": "sha256:198a961beedc1de645ffda4a60b4909c819134b9004d5ec2dc74cec5feec67a5",
+  "licensing_id": "sha256:68b8268be3680042ef06fadc570bcfaeeb41def3368d189b306273a3fdf30870",
+  "content": {
+    "name": "pubchem-public-domain-offline",
+    "version": "1",
+    "parents": [],
+    "sources": [
+      {
+        "id": "pubchem",
+        "pin": {
+          "kind": "rolling",
+          "as_of": null,
+          "release": null
+        },
+        "select": {
+          "ids": [
+            "1983",
+            "2244",
+            "2519",
+            "3672"
+          ],
+          "missing": [],
+          "record_sets": [
+            "annotation_compound_links",
+            "annotations",
+            "bioactivities",
+            "bioactivity_compound_links",
+            "bioactivity_target_links",
+            "compounds"
+          ],
+          "window": null,
+          "options": {
+            "assays": {
+              "entries": [
+                {
+                  "aid": "1382",
+                  "version": 2,
+                  "revision": 1
+                },
+                {
+                  "aid": "1727",
+                  "version": 1,
+                  "revision": 1
+                }
+              ],
+              "sources": {
+                "exclude": null,
+                "include": null
+              },
+              "missing": []
+            },
+            "compounds": {
+              "all_headings": false,
+              "headings": [
+                {
+                  "heading": "Dissociation Constants",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": [
+                    "CC0-1.0",
+                    "LicenseRef-us-government-public-domain"
+                  ]
+                },
+                {
+                  "heading": "Drug Induced Liver Injury",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": [
+                    "CC0-1.0",
+                    "LicenseRef-us-government-public-domain"
+                  ]
+                },
+                {
+                  "heading": "LogP",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": [
+                    "CC0-1.0",
+                    "LicenseRef-us-government-public-domain"
+                  ]
+                },
+                {
+                  "heading": "Melting Point",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": [
+                    "CC0-1.0",
+                    "LicenseRef-us-government-public-domain"
+                  ]
+                },
+                {
+                  "heading": "PDBe Structure Code",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": [
+                    "CC0-1.0",
+                    "LicenseRef-us-government-public-domain"
+                  ]
+                },
+                {
+                  "heading": "Solubility",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": [
+                    "CC0-1.0",
+                    "LicenseRef-us-government-public-domain"
+                  ]
+                },
+                {
+                  "heading": "Vapor Pressure",
+                  "heading_type": "Compound",
+                  "sources": {
+                    "exclude": null,
+                    "include": null
+                  },
+                  "labels": [
+                    "CC0-1.0",
+                    "LicenseRef-us-government-public-domain"
+                  ]
+                }
+              ]
+            },
+            "headings": null,
+            "registry": {
+              "version": "2026-12-09",
+              "sha256": "sha256:e6e4d864eb8f2413bdff14dc487c6fb8ebd8ff71dfcdca1769db6076271919f8"
+            }
+          }
+        }
+      }
+    ],
+    "artifacts": [],
+    "record_sets": [
+      {
+        "name": "pubchem.annotation_compound_links",
+        "tier": "forward",
+        "records": 36,
+        "schema_sha256": "sha256:a5a0250b6aed254fbd139b2a2b07d4cad2d51eca5561737d9d0c58b70627e7cb",
+        "root_sha256": "sha256:5c981780a6db762567b9e691ae820bef4e2fb1e0fc4c8f4f19c70a3f067b2d29",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.normalize",
+          "version": 3,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.annotations",
+        "tier": "forward",
+        "records": 36,
+        "schema_sha256": "sha256:3f13042cfa86eb8c40dd533e1505a39b21679958c3a03dd5aeb8e0ba76f7c534",
+        "root_sha256": "sha256:716791a2150f87ac05c24791cd4b7ca4247ac2679d8b5c07b7b451b738fd6518",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.normalize",
+          "version": 3,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.bioactivities",
+        "tier": "exact",
+        "records": 49,
+        "schema_sha256": "sha256:35146fd35690b509ae7fb7e52f3bd5dae5b48aadee4941bd4d9e1df3c7c71128",
+        "root_sha256": "sha256:f8396be2dabca5885f9eb97ae224be684c02095622f73b59f6e1283d410408e7",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.normalize",
+          "version": 3,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.bioactivity_compound_links",
+        "tier": "forward",
+        "records": 49,
+        "schema_sha256": "sha256:40f813afb972ba148c46b997f0f62fd1e95d7d69d5dbf6e1680111d83083d5ee",
+        "root_sha256": "sha256:1287e40e4e7d8863ec371cf3a0a8f350a3f1d0ea10b28f477a497b5dd90e02d1",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.normalize",
+          "version": 3,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.bioactivity_target_links",
+        "tier": "forward",
+        "records": 2,
+        "schema_sha256": "sha256:1ad1af82f4c027139c8a93f998ea7f422357cc7ba0c39ec8c2f940250ad3a0a9",
+        "root_sha256": "sha256:9ac9b25d0335d9127179b1d372197cfc4739a1884a8db604ac47559df706eb05",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.normalize",
+          "version": 3,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      },
+      {
+        "name": "pubchem.compounds",
+        "tier": "forward",
+        "records": 4,
+        "schema_sha256": "sha256:8806dfac10e8a8fde70c40ca85b709e563de7ce3bf11bae9c2d591b797cdf5f7",
+        "root_sha256": "sha256:5ed8a19b8284b46584b8163d99e80e002ed7ec5319f4f0aa5a3ebf0b91562cba",
+        "inputs": "observed",
+        "derived_from": [],
+        "transform": {
+          "id": "pubchem.normalize",
+          "version": 3,
+          "params": {},
+          "seed": null,
+          "tools": []
+        },
+        "recompute": "exact",
+        "excluded": null
+      }
+    ]
+  },
+  "licensing": {
+    "registry": {
+      "version": "2026-12-09",
+      "sha256": "sha256:e6e4d864eb8f2413bdff14dc487c6fb8ebd8ff71dfcdca1769db6076271919f8"
+    },
+    "record_sets": [
+      {
+        "name": "pubchem.annotation_compound_links",
+        "license_root_sha256": "sha256:d2d0d6501820a5b6636a889ba7eebc5a9a308005cb3895c1ac347ae9c36543b0",
+        "licenses": {
+          "CC0-1.0": 3,
+          "LicenseRef-us-government-public-domain": 33
+        }
+      },
+      {
+        "name": "pubchem.annotations",
+        "license_root_sha256": "sha256:00b159315a7b56e5277a03c7774b10a6b9825f301bde20ca7b14ccd3ae9a73c1",
+        "licenses": {
+          "CC0-1.0": 3,
+          "LicenseRef-us-government-public-domain": 33
+        }
+      },
+      {
+        "name": "pubchem.bioactivities",
+        "license_root_sha256": "sha256:372538657f65f51278636a16bd34a63cb9e52a5c334ba51ad0c33eafe26ad315",
+        "licenses": {
+          "LicenseRef-us-government-public-domain": 49
+        }
+      },
+      {
+        "name": "pubchem.bioactivity_compound_links",
+        "license_root_sha256": "sha256:bf24b37cebb781eb62207bc31a69de557e31ec53b9144ca6a5fbfd8dbfc7ed69",
+        "licenses": {
+          "LicenseRef-us-government-public-domain": 49
+        }
+      },
+      {
+        "name": "pubchem.bioactivity_target_links",
+        "license_root_sha256": "sha256:00b6dd2a79631deb8676a02547cfa18d17158f118ea4853fca8cb9e94c030e4b",
+        "licenses": {
+          "LicenseRef-us-government-public-domain": 2
+        }
+      },
+      {
+        "name": "pubchem.compounds",
+        "license_root_sha256": "sha256:25dcb31a7d2251e3f812267010c82ab664a07c37fbd0687b9214a3d0fa37505a",
+        "licenses": {
+          "LicenseRef-us-government-public-domain": 4
+        }
+      }
+    ],
+    "verdict": {
+      "verdict": "ok",
+      "commercial_use": "allowed",
+      "share_alike": "not_required",
+      "reason_codes": []
+    }
+  },
+  "context": {
+    "created_at": "2026-12-09T14:39:31Z",
+    "tool": {
+      "name": "provsnap",
+      "version": "0.1.dev1+gb6785788c.d20261209"
+    },
+    "adapters": [
+      {
+        "id": "pubchem",
+        "distribution": "provsnap",
+        "version": "0.1.dev1+gb6785788c.d20261209"
+      }
+    ],
+    "environment": {
+      "python": "3.12.16",
+      "pyarrow": "26.0.1",
+      "sqlite": "3.54.1",
+      "platform": "linux-64"
+    },
+    "retrieval_manifest": {
+      "name": "retrieval-20261209T143926Z-38286f5b.jsonl",
+      "rows": 19,
+      "sha256": "sha256:e925bd7f0a90c7ddea799238b6f44eaa63e411800d1fe05984bdbb4fae149d32"
+    },
+    "retrievals": [
+      {
+        "source": "pubchem",
+        "started_at": "2026-12-09T14:39:26Z",
+        "finished_at": "2026-12-09T14:39:31Z",
+        "upstream_state": null
+      }
+    ]
+  }
+}

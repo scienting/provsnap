@@ -21,6 +21,8 @@ path = [
   "docs/assets/*.svg",
   "examples/*.md",
   "examples/*.toml",
+  "examples/offline-pubchem/README.md",
+  "examples/offline-pubchem/recipe.toml",
   "hatch.toml",
   "pixi.lock",
   "pixi.toml",
@@ -102,3 +104,14 @@ SPDX-License-Identifier = "CC0-1.0"
 path = ["tests/exit/ids.txt", "tests/exit/recipe.toml"]
 SPDX-FileCopyrightText = "2026 Scienting"
 SPDX-License-Identifier = "CC0-1.0"
+
+# The offline PubChem starter lock and bundle hold strictly verified public-domain
+# PubChem records (US Federal Government works and CC0-1.0 PDBe identifiers),
+# packed without raw third-party HTTP blobs.
+[[annotations]]
+path = [
+  "examples/offline-pubchem/raw.lock",
+  "examples/offline-pubchem/raw.bundle.zip",
+]
+SPDX-FileCopyrightText = "Public Domain (US Government and CC0-1.0 PubChem depositors)"
+SPDX-License-Identifier = "CC0-1.0 AND LicenseRef-us-government-public-domain"
