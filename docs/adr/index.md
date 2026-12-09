@@ -113,3 +113,4 @@ Each record ends with its open questions, and a question that deserves significa
 | [0102](0102-pubchem-descriptors-pointers-and-prefetch.md) | Expanded PubChem Compound Descriptors, Pointer Classification, and Prefetch Reuse | Sources and Storage | Accepted |
 | [0103](0103-pubchem-json-unpacking-annotation-parsers.md) | JSON-Unpacking, Source-Aware PubChem Annotation Parsers | Sources and Storage | Accepted |
 | [0104](0104-pubchem-bioassay-metadata-and-analysis-parquet.md) | Modular PubChem BioAssay Metadata, Bulk Catalog Parsers, Analysis-Ready Parquet Derivations, and Current Limitations | Sources and Storage | Accepted |
+| [0105](0105-snapshot-inspection-lineage-and-transformation-audit.md) | CLI Snapshot Inspection, Lineage Tracing, Transformation Audits, and Flow Diagrams | Architecture | Accepted |

@@ -270,3 +270,35 @@ Key scope boundaries and rough edges documented in full in [ADR 0104](../adr/010
 - **Target identifier heterogeneity and unverified licenses:** BioAssays mix UniProt, RefSeq/GenBank, PDB chain, Gene ID, and TaxID identifiers (`derived.pubchem_bioaffinity` records `target_resolution` so multi-target assays never trigger Cartesian duplication), and `provsnap export` omits `LicenseRef-provsnap-unverified` rows by design (pass `--allow-noncommercial` for academic `CC-BY-NC` depositors).
 
 Once a snapshot is locked, run all parsing, binding-affinity assembly, license filtering, merging, temporal splitting, and Parquet exports locally through `provsnap derive` and `provsnap export` without making another network request to PubChem.
+
+## Probing and Auditing Transformations (`provsnap inspect`)
+
+Before trusting a derived dataset in a benchmark or manuscript, you can audit every transformation offline with `provsnap inspect` ([ADR 0105](../adr/0105-snapshot-inspection-lineage-and-transformation-audit.md)).
+`provsnap inspect` walks parent snapshots in the local store back to the raw PubChem HTTP retrievals, computes per-step row and column deltas, summarizes annotation parsing hit rates and binding-affinity target resolution, and displays side-by-side raw-versus-transformed records.
+
+```bash
+# Quick terminal flow diagram, parsing/affinity audit, and 5 traced records
+provsnap inspect affinity-analysis.lock
+
+# Inspect every row for one BioAssay with decoded raw HTTP payload previews
+provsnap inspect affinity-analysis.lock \
+  --aid 1798641 \
+  --all \
+  --raw-preview
+
+# Audit unparsed rows under a specific annotation heading
+provsnap inspect admet-analysis.lock \
+  --heading Solubility \
+  --rule unparsed \
+  --sample 20
+
+# Generate a standalone Markdown audit report with an embedded Mermaid diagram
+provsnap inspect affinity-analysis.lock \
+  --diagram mermaid \
+  --report-md affinity-audit.md
+
+# Machine-readable JSON output for automated QC pipelines
+provsnap inspect admet-analysis.lock --cid 2244 --json
+```
+
+Use `--diagram ascii` (default), `--diagram mermaid`, or `--diagram none` to control data-flow visualization, `--sample N` or `--all` to control how many matching rows are traced, and `--report-md PATH` to save a shareable Markdown report alongside your exported Parquet tables.
