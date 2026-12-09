@@ -1,12 +1,14 @@
-![provsnap: Hash-pinned, license-audited lockfiles for biomedical and scientific datasets](docs/assets/banner.svg)
+![provsnap: Rebuild, verify, and cite the exact datasets behind your scientific results](docs/assets/banner.svg)
 
 [![Python 3.12–3.15](https://img.shields.io/badge/python-3.12%E2%80%933.15-256B3C?style=flat-square&logo=python&logoColor=F6F9F2)](pyproject.toml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-256B3C?style=flat-square)](LICENSE) [![Spec: lock-v1 Final](https://img.shields.io/badge/spec-lock--v1%20final-1C2821?style=flat-square)](docs/spec/lock-v1.md) [![Vectors: 920 + Blind Verifier](https://img.shields.io/badge/vectors-920%20%2B%20blind%20oracle-1C2821?style=flat-square)](docs/spec/README.md) [![Croissant 1.1 Validated](https://img.shields.io/badge/Croissant-1.1%20validated-2D4235?style=flat-square)](tests/croissant/test_mlcroissant_validation.py) [![REUSE Compliant](https://img.shields.io/badge/REUSE-3.3%20compliant-2D4235?style=flat-square)](REUSE.toml)
 
 # Provsnap
 
-**Hash-pinned, license-audited lockfiles for biomedical and scientific datasets.**
+**Rebuild, verify, and cite the exact datasets behind your scientific results.**
 
-Provsnap is a free, Apache-2.0 Python library and command-line tool for datasets that others can rebuild, verify, and cite without a central server.
+Public scientific databases change without notice, and their licenses differ from record to record.
+Provsnap pins the exact data behind your results, so you can prove later that nothing has changed and know which records you are allowed to use.
+Collaborators, reviewers, and readers get one small file to rebuild, check, and cite the same dataset, with no server or account required.
 Write a short TOML recipe naming your sources and pins, and provsnap writes a cryptographic `snapshot.lock` recording the SHA-256 hash, upstream release, and audited SPDX license of every file and record.
 
 ![Provsnap end-to-end workflow](docs/assets/workflow-diagram.svg)
@@ -74,16 +76,6 @@ df = pl.from_arrow(provsnap.read_table("fixture.lock", "fixture.items"))
 Provsnap isolates all hashing, canonicalization, Merkle roots, license evaluation, and schema checks inside a pure functional core (`src/provsnap/_core/`) with zero disk, network, clock, or randomness access, enforced by AST and import guards.
 
 ![Provsnap hexagonal architecture showing pure core behind six ports](docs/assets/architecture.svg)
-
-## Status
-
-Provsnap is ready for its 0.1 release.
-The approved lockfile specification ([lock-v1](docs/spec/lock-v1.md), with 920 known-answer vectors and a permanent golden lockfile), the pure core, the polite network layer, the content-addressed store, and the Parquet table store are implemented.
-Portable bundles, upstream-rebuilding sync, snapshot diffing, deterministic derivations, license inspection, publication-kit export, and `mlcroissant`-validated Croissant 1.1 export are also complete.
-Built-in source adapters cover the RCSB Protein Data Bank (`rcsb`), PubChem (`pubchem`, API and bulk paths), EMBL-EBI ChEMBL (`chembl`), Hugging Face Hub (`huggingface`), and an offline `fixture` adapter.
-The command-line interface (`lock`, `verify`, `licenses`, `bundle`, `sync`, `diff`, `derive`, `export`, `gc`, and `store rebuild`) and the Python API (`provsnap.lock`, `provsnap.verify`, `provsnap.licenses`, `provsnap.read_table`, `provsnap.bundle`, `provsnap.sync`, `provsnap.diff`, `provsnap.derive`, `provsnap.export`, and `provsnap.aio`) run end to end.
-The adapter protocol (`provsnap.sources`) and contract suite (`provsnap.testing`) remain provisional until 0.2.
-See the [Quickstart](docs/quickstart.md), [HPC and Benchmark Workflows](docs/guides/hpc-and-benchmarks.md), and [starter recipes](examples/README.md) to get started.
 
 ## Platforms
 

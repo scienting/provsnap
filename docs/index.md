@@ -1,10 +1,12 @@
-![provsnap: Hash-pinned, license-audited lockfiles for biomedical and scientific datasets](assets/banner.svg)
+![provsnap: Rebuild, verify, and cite the exact datasets behind your scientific results](assets/banner.svg)
 
 # Provsnap
 
-**Hash-pinned, license-audited lockfiles for biomedical and scientific datasets.**
+**Rebuild, verify, and cite the exact datasets behind your scientific results.**
 
-Provsnap is a free, Apache-2.0 Python library and command-line tool for datasets that others can rebuild, verify, and cite without a central server.
+Public scientific databases change without notice, and their licenses differ from record to record.
+Provsnap pins the exact data behind your results, so you can prove later that nothing has changed and know which records you are allowed to use.
+Collaborators, reviewers, and readers get one small file to rebuild, check, and cite the same dataset, with no server or account required.
 A TOML recipe declares your sources and pins, and provsnap writes a cryptographic `snapshot.lock` recording the SHA-256 hash, upstream release or revision, and audited SPDX license of every file and record.
 
 ![Provsnap end-to-end workflow](assets/workflow-diagram.svg)

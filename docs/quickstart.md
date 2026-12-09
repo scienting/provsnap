@@ -1,6 +1,7 @@
 # Quickstart
 
-Provsnap turns a TOML recipe into a hash-pinned lockfile and verified local Parquet tables.
+Provsnap lets you rebuild, verify, and cite the exact datasets behind your scientific results.
+It turns a TOML recipe into a hash-pinned lockfile and verified local Parquet tables.
 Every file and every record carries its SHA-256 digest, a pinned upstream release or revision, and an audited license identifier.
 
 ## Install
