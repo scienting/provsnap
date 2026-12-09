@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from provsnap._core.errors import UsageError
+from provsnap._core.inspecting import InspectReport
 from provsnap._engine.deriving import derive_run
 from provsnap._engine.inspecting import inspect_run
 from provsnap._engine.locking import run_lock, system_parts
@@ -257,6 +258,18 @@ ids = ["1000", "2000"]
     return env, parent_lock
 
 
+def _assert_ann_html_and_refs(ann_report: InspectReport, ann_html: Path) -> None:
+    assert ann_html.exists()
+    html_text = ann_html.read_text(encoding="utf-8")
+    assert html_text.startswith("<!DOCTYPE html>")
+    assert "<svg " in html_text
+    assert "provsnap.pubchem_compound_annotations" in html_text
+    assert "https://github.com/scienting/provsnap/blob/" in html_text
+    assert "#L" in html_text
+    assert "tx:provsnap.pubchem_compound_annotations" in ann_report.code_refs
+    assert "rule:solubility" in ann_report.code_refs
+
+
 @pytest.mark.anyio
 async def test_inspect_run_lineage_traces_raw_preview_and_markdown_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -305,11 +318,7 @@ async def test_inspect_run_lineage_traces_raw_preview_and_markdown_report(
     md_text = ann_md.read_text(encoding="utf-8")
     assert "```mermaid" in md_text
     assert "Before-and-After Record Traces" in md_text
-    assert ann_html.exists()
-    html_text = ann_html.read_text(encoding="utf-8")
-    assert html_text.startswith("<!DOCTYPE html>")
-    assert "<svg " in html_text
-    assert "provsnap.pubchem_compound_annotations" in html_text
+    _assert_ann_html_and_refs(ann_report, ann_html)
 
     # Inspect all rows on the binding-affinity lock filtered to AID 1000
     bio_report = await inspect_run(
@@ -335,6 +344,8 @@ async def test_inspect_run_lineage_traces_raw_preview_and_markdown_report(
         await inspect_run(ann_lock, diagram="svg", environ=env)
     with pytest.raises(UsageError, match="non-negative"):
         await inspect_run(ann_lock, sample=-1, environ=env)
+    with pytest.raises(UsageError, match="https://"):
+        await inspect_run(ann_lock, source_url="javascript:alert(1)", environ=env)
 
 
 @pytest.mark.anyio

@@ -4,6 +4,7 @@
 
 from provsnap._core.inspecting import (
     ArtifactSummary,
+    CodeRef,
     InspectReport,
     LineageNode,
     RecordSetSummary,
@@ -317,6 +318,29 @@ def test_audits_traces_and_diagram_renderers() -> None:
                 preview='{"Annotations": ...}',
             ),
         ),
+        code_refs={
+            "tx:provsnap.pubchem_compound_annotations": CodeRef(
+                label="build_compound_annotation_rows",
+                path="src/provsnap/_core/pubchem_analysis.py",
+                start_line=834,
+                end_line=958,
+                url="https://github.com/scienting/provsnap/blob/main/src/provsnap/_core/pubchem_analysis.py#L834-L958",
+            ),
+            "rule:logp": CodeRef(
+                label="_parse_logp",
+                path="src/provsnap/_core/pubchem_parsers.py",
+                start_line=803,
+                end_line=830,
+                url="https://github.com/scienting/provsnap/blob/main/src/provsnap/_core/pubchem_parsers.py#L803-L830",
+            ),
+            "rule:unparsed": CodeRef(
+                label="parse_annotation_value",
+                path="src/provsnap/_core/pubchem_parsers.py",
+                start_line=714,
+                end_line=763,
+                url="https://github.com/scienting/provsnap/blob/main/src/provsnap/_core/pubchem_parsers.py#L714-L763",
+            ),
+        },
     )
     _assert_all_renderers(report)
 
@@ -351,6 +375,9 @@ def _assert_all_renderers(report: InspectReport) -> None:
     assert "Upstream HTTP Artifacts" in html_out
     assert 'id="provsnap-report-data"' in html_out
     assert 'id="trace-search"' in html_out
+    assert "#L834-L958" in html_out
+    assert "#L803-L830" in html_out
+    assert "#L714-L763" in html_out
 
 
 def test_render_html_report_escapes_xss_and_handles_empty_sections() -> None:

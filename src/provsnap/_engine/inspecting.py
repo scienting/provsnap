@@ -49,6 +49,7 @@ from provsnap._core.manifest import read_manifest as parse_manifest
 from provsnap._core.merkle import record_set_digest
 from provsnap._core.model import Model, thaw_object
 from provsnap._core.reader import read_lock
+from provsnap._engine.code_refs import resolve_code_refs
 from provsnap._engine.inputs import read_lock_file, user_input
 from provsnap._engine.locking import _sync_directory
 from provsnap._engine.settings import read_settings
@@ -94,6 +95,7 @@ def _check_inspect_options(
     diagram: str,
     report_md: Path | None,
     report_html: Path | None,
+    source_url: str | None,
 ) -> DiagramFormat:
     if type(sample) is not int or sample < 0:
         msg = "sample must be a non-negative integer"
@@ -107,6 +109,9 @@ def _check_inspect_options(
         _check_report_path(report_md)
     if report_html is not None:
         _check_report_path(report_html)
+    if source_url is not None and not source_url.startswith(("https://", "http://")):
+        msg = f"source_url {source_url!r} must start with https:// or http://"
+        raise UsageError(msg)
     if diagram == "ascii":
         return "ascii"
     if diagram == "mermaid":
@@ -129,6 +134,7 @@ async def inspect_run(  # noqa: PLR0913 - explicit CLI/API inspection options
     diagram: str = "ascii",
     report_md: Path | None = None,
     report_html: Path | None = None,
+    source_url: str | None = None,
     environ: Mapping[str, str],
     run_options: RunOptions | None = None,
     notice: Notice | None = None,
@@ -149,6 +155,7 @@ async def inspect_run(  # noqa: PLR0913 - explicit CLI/API inspection options
         diagram: Flow diagram format (`"ascii"`, `"mermaid"`, or `"none"`).
         report_md: Optional destination path for a standalone Markdown audit report.
         report_html: Optional destination path for an offline interactive HTML report.
+        source_url: Optional GitHub blob base URL for code links in HTML reports.
         environ: Process environment supplying settings and store location.
         run_options: Optional store open overrides for tests.
         notice: Optional callback receiving store waiting notices.
@@ -161,6 +168,7 @@ async def inspect_run(  # noqa: PLR0913 - explicit CLI/API inspection options
         diagram=diagram,
         report_md=report_md,
         report_html=report_html,
+        source_url=source_url,
     )
     with user_input():
         lock_bytes = await read_lock_file(lock)
@@ -206,6 +214,7 @@ async def inspect_run(  # noqa: PLR0913 - explicit CLI/API inspection options
             rule=rule,
             raw_preview=raw_preview,
             raw_preview_bytes=raw_preview_bytes,
+            source_url=source_url,
             notices=tuple(notices),
         )
 
@@ -458,6 +467,7 @@ async def _build_inspect_report(  # noqa: PLR0913 - internal report assembly
     rule: str | None,
     raw_preview: bool,
     raw_preview_bytes: int,
+    source_url: str | None,
     notices: tuple[str, ...],
 ) -> InspectReport:
     if store.files is None:  # pragma: no cover - checked by caller
@@ -546,6 +556,7 @@ async def _build_inspect_report(  # noqa: PLR0913 - internal report assembly
         total_matching_rows=total_matching,
         truncated=any_truncated,
         artifacts=tuple(artifacts),
+        code_refs=resolve_code_refs(source_url=source_url),
         notices=notices,
     )
 

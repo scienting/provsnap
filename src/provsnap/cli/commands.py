@@ -646,6 +646,15 @@ def inspect(  # noqa: PLR0913 - CLI options map directly to inspection parameter
             show_default=False,
         ),
     ] = None,
+    source_url: Annotated[
+        str | None,
+        typer.Option(
+            "--source-url",
+            metavar="URL",
+            help="GitHub blob base URL for source-code line links in HTML reports.",
+            show_default=False,
+        ),
+    ] = None,
     json: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
 ) -> Invocation:
     """Probe lineage, transformations, parsing audits, and raw-vs-derived records."""
@@ -665,6 +674,7 @@ def inspect(  # noqa: PLR0913 - CLI options map directly to inspection parameter
                 diagram=diagram,
                 report_md=report_md,
                 report_html=report_html,
+                source_url=source_url,
                 environ=environ,
                 notice=waiting_notice(out),
             )

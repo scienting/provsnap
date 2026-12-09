@@ -30,6 +30,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 
 from provsnap._core.inspecting import (
+    CodeRef,
     InspectReport,
     render_mermaid_flow,
     report_to_json,
@@ -188,6 +189,14 @@ pre {
   letter-spacing: 0.04em; color: var(--accent);
 }
 .hl-row { background: var(--ok-soft); font-weight: 600; }
+a.code-link {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 7px; border-radius: 5px; font-size: 0.76rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--accent); background: var(--accent-soft);
+  border: 1px solid #bfdbfe; text-decoration: none; white-space: nowrap;
+}
+a.code-link:hover { background: #dbeafe; text-decoration: underline; }
 .pill-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pill {
   display: inline-block; padding: 2px 8px; border-radius: 6px;
@@ -326,6 +335,34 @@ _SCRIPT_JS: Final = """\
     return lic || "-";
   }
 
+  function fmtNum(val) {
+    if (typeof val !== "number" || !Number.isFinite(val)) return String(val);
+    const abs = Math.abs(val);
+    if (abs !== 0 && (abs < 1e-3 || abs >= 1e6)) {
+      return val.toExponential();
+    }
+    return String(val);
+  }
+
+  function lookupRuleRef(rule) {
+    const refs = report.code_refs || {};
+    if (!rule) return null;
+    if (refs["rule:" + rule]) return refs["rule:" + rule];
+    const prefix = rule.split(".")[0];
+    return refs["rule:" + prefix] || null;
+  }
+
+  function codeLinkHtml(ref, stopProp) {
+    if (!ref || !ref.url) return '<span class="muted">-</span>';
+    const onClk = stopProp ? ' onclick="event.stopPropagation()"' : "";
+    const txt = ref.label + " (L" + ref.start_line + "-L" + ref.end_line + ")";
+    return (
+      '<a class="code-link" href="' + esc(ref.url)
+      + '" target="_blank" rel="noopener noreferrer"' + onClk + ">"
+      + esc(txt) + " &#8599;</a>"
+    );
+  }
+
   function extractPubchemTexts(rawFields) {
     const vt = rawFields && rawFields.value_text;
     if (typeof vt !== "string" || !vt.trim()) return [];
@@ -366,10 +403,12 @@ _SCRIPT_JS: Final = """\
     if (tx.parsed_value != null) {
       const rel = tx.parsed_relation && tx.parsed_relation !== "="
         ? tx.parsed_relation + " " : "";
-      const hi = tx.parsed_value_high != null ? "-" + tx.parsed_value_high : "";
+      const hi = tx.parsed_value_high != null
+        ? "-" + fmtNum(tx.parsed_value_high) : "";
       const unit = tx.parsed_unit ? " " + tx.parsed_unit : "";
-      const temp = tx.temperature_c != null ? " @ " + tx.temperature_c + " C" : "";
-      const txt = rel + tx.parsed_value + hi + unit + temp;
+      const temp = tx.temperature_c != null
+        ? " @ " + fmtNum(tx.temperature_c) + " C" : "";
+      const txt = rel + fmtNum(tx.parsed_value) + hi + unit + temp;
       return '<span class="badge ok">' + esc(txt) + "</span>";
     }
     if (tx.parsed_text) {
@@ -421,7 +460,9 @@ _SCRIPT_JS: Final = """\
     if (!keys.length) return '<div class="muted">No fields</div>';
     return '<table class="kv-table"><tbody>' + keys.map((k) => {
       const v = obj[k];
-      const txt = typeof v === "object" && v !== null ? JSON.stringify(v) : String(v);
+      const txt = typeof v === "number"
+        ? fmtNum(v)
+        : (typeof v === "object" && v !== null ? JSON.stringify(v) : String(v));
       const cls = hlKey && k === hlKey ? ' class="hl-row"' : "";
       return "<tr" + cls + "><td>" + esc(k) + "</td><td>" + esc(txt) + "</td></tr>";
     }).join("") + "</tbody></table>";
@@ -430,6 +471,7 @@ _SCRIPT_JS: Final = """\
   function buildMappingBox(t, texts, assay) {
     const tx = t.transformed_fields || {};
     const raw = t.raw_fields || {};
+    const refs = report.code_refs || {};
     const rows = [];
     if (assay) {
       const actType = tx.activity_type;
@@ -440,16 +482,23 @@ _SCRIPT_JS: Final = """\
             + (hit[2] ? " (" + hit[2] + ")" : "")
           : "pubchem.bioactivities";
         const val = tx.activity_value != null
-          ? tx.activity_value + (tx.activity_unit ? " " + tx.activity_unit : "")
+          ? fmtNum(tx.activity_value)
+            + (tx.activity_unit ? " " + tx.activity_unit : "")
           : "none";
-        rows.push(["activity_type / value / unit", rawSrc, actType + " = " + val]);
+        rows.push([
+          "activity_type / value / unit",
+          rawSrc,
+          actType + " = " + val,
+          refs["step:bio.activity"],
+        ]);
       }
       if (tx.p_activity != null) {
-        const um = tx.activity_value_um != null ? tx.activity_value_um : "?";
+        const um = tx.activity_value_um != null ? fmtNum(tx.activity_value_um) : "?";
         rows.push([
           "p_activity",
           "-log10(" + um + " uM * 1e-6)",
-          String(tx.p_activity),
+          fmtNum(tx.p_activity),
+          refs["step:bio.p_activity"],
         ]);
       }
       if (tx.target_accession || tx.target_resolution) {
@@ -459,6 +508,7 @@ _SCRIPT_JS: Final = """\
           "target_accession / name",
           "pubchem.bioactivity_target_links (" + (tx.target_resolution || "") + ")",
           tgt,
+          refs["step:bio.target"],
         ]);
       }
       if (t.cid) {
@@ -467,30 +517,43 @@ _SCRIPT_JS: Final = """\
           "cid",
           "pubchem.bioactivity_compound_links (" + sid + "CID " + t.cid + ")",
           "CID " + t.cid,
+          refs["step:bio.compound"],
         ]);
       }
     } else if (texts.length) {
       const srcStr = texts[0].length > 90 ? texts[0].slice(0, 87) + "..." : texts[0];
       const rule = tx.parser_rule || "unparsed";
       const out = tx.parsed_value != null
-        ? tx.parsed_value + (tx.parsed_unit ? " " + tx.parsed_unit : "")
-          + (tx.temperature_c != null ? " @ " + tx.temperature_c + " C" : "")
+        ? fmtNum(tx.parsed_value)
+          + (tx.parsed_unit ? " " + tx.parsed_unit : "")
+          + (tx.temperature_c != null ? " @ " + fmtNum(tx.temperature_c) + " C" : "")
         : (tx.parsed_text || "unparsed");
-      rows.push(["parsed value (" + rule + ")", 'value_text: "' + srcStr + '"', out]);
+      rows.push([
+        "parsed value (" + rule + ")",
+        'value_text: "' + srcStr + '"',
+        out,
+        lookupRuleRef(rule),
+      ]);
       if (tx.smiles) {
-        rows.push(["smiles / xlogp / tpsa", "pubchem.compounds (CID " + t.cid + ")",
-          tx.smiles + " (XLogP " + tx.xlogp + ", TPSA " + tx.tpsa + ")"]);
+        rows.push([
+          "smiles / xlogp / tpsa",
+          "pubchem.compounds (CID " + t.cid + ")",
+          tx.smiles + " (XLogP " + tx.xlogp + ", TPSA " + tx.tpsa + ")",
+          refs["step:ann.compound"],
+        ]);
       }
     }
     if (!rows.length) return "";
     const trs = rows.map((r) =>
       "<tr><td><code>" + esc(r[0]) + "</code></td><td>" + esc(r[1])
-      + "</td><td><strong>" + esc(r[2]) + "</strong></td></tr>"
+      + "</td><td><strong>" + esc(r[2]) + "</strong></td><td>"
+      + codeLinkHtml(r[3], false) + "</td></tr>"
     ).join("");
     return (
       '<div class="map-box"><h4>How Derived Fields Mapped From Raw Data</h4>'
       + '<div class="table-wrap" style="margin-top:0"><table><thead><tr>'
-      + "<th>Derived Field</th><th>Came From (Raw Source)</th><th>Derived Value</th>"
+      + "<th>Derived Field</th><th>Came From (Raw Source)</th>"
+      + "<th>Derived Value</th><th>Source Code</th>"
       + "</tr></thead><tbody>" + trs + "</tbody></table></div></div>"
     );
   }
@@ -906,6 +969,26 @@ def _svg_edges(
     return edges
 
 
+def _lookup_rule_ref(report: InspectReport, rule: str) -> CodeRef | None:
+    exact = report.code_refs.get(f"rule:{rule}")
+    if exact is not None:
+        return exact
+    prefix = rule.partition(".")[0]
+    return report.code_refs.get(f"rule:{prefix}")
+
+
+def _code_link_html(ref: CodeRef | None, *, stop_prop: bool = False) -> str:
+    if ref is None:
+        return '<span class="muted">-</span>'
+    on_clk = ' onclick="event.stopPropagation()"' if stop_prop else ""
+    label = f"{ref.label} (L{ref.start_line}-L{ref.end_line})"
+    return (
+        f'<a class="code-link" href="{_esc(ref.url)}"'
+        f' target="_blank" rel="noopener noreferrer"{on_clk}>'
+        f"{_esc(label)} &#8599;</a>"
+    )
+
+
 def render_svg_flow(report: InspectReport) -> str:
     """Render an offline inline SVG data-flow diagram of lineage and transforms."""
     columns = _svg_columns(report)
@@ -938,7 +1021,15 @@ def render_svg_flow(report: InspectReport) -> str:
             node_pos[key] = (x_cursor, y, box_w)
             opacity = ' opacity="0.58"' if muted else ""
             dash = ' stroke-dasharray="5 3"' if muted else ""
-            svg.append(
+            tx_ref = (
+                report.code_refs.get(f"tx:{title}") if key.startswith("tx:") else None
+            )
+            sub_txt = (
+                f"{subtitle} · L{tx_ref.start_line}-L{tx_ref.end_line} ↗"
+                if tx_ref is not None
+                else subtitle
+            )
+            box_svg = (
                 f"<g{opacity}><title>{_esc(title)}</title>"
                 f'<rect x="{x_cursor}" y="{y}" width="{box_w}" height="{_BOX_H}"'
                 f' rx="9" fill="{fill}" stroke="{stroke}"'
@@ -946,8 +1037,14 @@ def render_svg_flow(report: InspectReport) -> str:
                 f'<text x="{x_cursor + 12}" y="{y + 24}" font-size="12"'
                 f' font-weight="600" fill="#0f172a">{_esc(_trim(title, 38))}</text>'
                 f'<text x="{x_cursor + 12}" y="{y + 44}" font-size="11"'
-                f' fill="#475569">{_esc(_trim(subtitle, 42))}</text></g>'
+                f' fill="#475569">{_esc(_trim(sub_txt, 42))}</text></g>'
             )
+            if tx_ref is not None:
+                box_svg = (
+                    f'<a href="{_esc(tx_ref.url)}" target="_blank"'
+                    f' rel="noopener noreferrer">{box_svg}</a>'
+                )
+            svg.append(box_svg)
         x_cursor += col_w + _COL_GAP
 
     svg.extend(_svg_edges(report, node_pos, used_parents))
@@ -1069,10 +1166,13 @@ def _render_deltas_html(report: InspectReport) -> str:
         kept_html = "".join(
             f'<span class="pill">{_esc(c)}</span>' for c in d.columns_kept
         )
+        tx_ref = report.code_refs.get(f"tx:{d.transform_id}")
+        tx_link = f" {_code_link_html(tx_ref)}" if tx_ref is not None else ""
         cards.append(
             '<div class="card">'
             f"<h2>Transformation: <code>{_esc(d.transform_id)}</code>"
-            f' <span class="badge accent">v{d.transform_version}</span></h2>'
+            f' <span class="badge accent">v{d.transform_version}</span>'
+            f"{tx_link}</h2>"
             '<div class="delta-flow">'
             f"<strong>Inputs:</strong> {in_chips} "
             "<strong>&rarr;</strong> "
@@ -1112,7 +1212,9 @@ def _render_audits_html(report: InspectReport) -> str:
             f'<tr class="jump-row" data-jump-rule="{_esc(rule)}">'
             f"<td><code>{_esc(rule)}</code></td>"
             f'<td class="num">{cnt}</td>'
-            "</tr>"
+            "<td>"
+            f"{_code_link_html(_lookup_rule_ref(report, rule), stop_prop=True)}"
+            "</td></tr>"
             for rule, cnt in pa_a.by_rule
         )
         parts.append(
@@ -1128,7 +1230,7 @@ def _render_audits_html(report: InspectReport) -> str:
             '<th class="num">Unparsed</th><th>Hit Rate</th>'
             "</tr></thead><tbody>" + h_rows + "</tbody></table></div>"
             '<div class="table-wrap"><table><thead><tr>'
-            '<th>Parser Rule</th><th class="num">Rows</th>'
+            '<th>Parser Rule</th><th class="num">Rows</th><th>Source Code</th>'
             "</tr></thead><tbody>" + r_rows + "</tbody></table></div>"
             "</div></div>"
         )

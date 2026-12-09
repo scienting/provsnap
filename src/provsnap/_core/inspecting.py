@@ -14,7 +14,7 @@ import math
 import string
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal
 
 from provsnap._core.canonical import JsonValue
@@ -22,6 +22,7 @@ from provsnap._core.canonical import JsonValue
 __all__ = [
     "ArtifactSummary",
     "BioaffinityAuditSummary",
+    "CodeRef",
     "ColumnProfile",
     "DiagramFormat",
     "HeadingAuditRow",
@@ -248,6 +249,17 @@ class ArtifactSummary:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class CodeRef:
+    """Hyperlink to the exact Python source function and lines for a step."""
+
+    label: str
+    path: str
+    start_line: int
+    end_line: int
+    url: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class InspectReport:
     """Complete lineage, transformation, audit, and trace report for a lock."""
 
@@ -264,6 +276,7 @@ class InspectReport:
     total_matching_rows: int
     truncated: bool
     artifacts: tuple[ArtifactSummary, ...]
+    code_refs: Mapping[str, CodeRef] = field(default_factory=dict)
     notices: tuple[str, ...] = ()
 
 
@@ -958,4 +971,14 @@ def report_to_json(report: InspectReport) -> JsonValue:
             }
             for a in report.artifacts
         ],
+        "code_refs": {
+            key: {
+                "label": ref.label,
+                "path": ref.path,
+                "start_line": ref.start_line,
+                "end_line": ref.end_line,
+                "url": ref.url,
+            }
+            for key, ref in sorted(report.code_refs.items())
+        },
     }
