@@ -1,5 +1,6 @@
 A.
 ABNF
+AC50
 adducts
 ADE
 ADMET
@@ -12,6 +13,7 @@ aiohttp
 Alanine
 allowlist
 allowlisted
+Anhydrase
 AnnotationHub
 anyio
 anyio's
@@ -113,6 +115,7 @@ CRC64
 Crossref
 Crossref's
 Csmith
+CSVs
 Ctrl
 CWE
 Cyclopts
@@ -203,6 +206,8 @@ GA4GH
 GBIF
 GBIF's
 GCRA
+GenBank
+GeneID
 gget
 GH200
 GHSA
@@ -255,6 +260,8 @@ IPFS
 IPython
 IPython's
 IRI
+isoform
+isoforms
 isort
 ITU
 IUB
@@ -341,6 +348,7 @@ MLCommons
 mlcroissant
 mlcroissant's
 mmCIF
+MMFF94
 MMseqs2
 ModelServer
 mol
@@ -410,6 +418,7 @@ ORT
 OS
 OSDI
 OWASP
+pActivity
 Papp
 pathspecs
 PDB
@@ -430,6 +439,7 @@ pKa
 PKWARE's
 PLDI
 PLOS
+PMID
 Polars
 positionally
 Postel's
@@ -459,6 +469,7 @@ PubChem
 PubChem's
 PubChemLite
 PubChemPy
+PubMed
 pyarrow
 pyarrow's
 PyCapsule
@@ -487,6 +498,7 @@ pytest
 pytest's
 pyupgrade
 PyYAML
+QSAR
 R2
 Rauber
 RCSB
@@ -498,6 +510,7 @@ recompression
 Referer
 refget
 refget's
+RefSeq
 Rekor
 reladiff
 relicense
@@ -552,6 +565,7 @@ setuid
 setuptools
 ShareAlike
 SHAs
+SI
 SID
 signedness
 significand
@@ -578,10 +592,12 @@ Stryker
 Subresource
 subschemas
 SyncResult
+TaxID
 teardown
 Tessera
 TestPyPI
 Thoughtworks
+TID
 tj
 TN1150
 toml
@@ -662,5 +678,6 @@ zizmor
 zizmor's
 zlib
 zsh
+Zstd
 zuban
 Zulip

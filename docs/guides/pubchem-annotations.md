@@ -81,15 +81,19 @@ heading = "Non-Human Toxicity Values"
 sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
 ```
 
-Lock the recipe, inspect licenses, parse measurements, and merge `(Complete)` HSDB records:
+Lock the recipe, inspect licenses, derive an analysis-ready compound-annotation Parquet table, and export it with Croissant 1.1 metadata:
 
 ```bash
 export PROVSNAP_CONTACT="you@institution.edu"
 provsnap lock examples/pubchem-admet.toml --output admet.lock
 provsnap licenses admet.lock
-provsnap derive admet.lock --transform pubchem_parse_annotations --output admet-parsed.lock
-provsnap derive admet.lock --transform pubchem_merge_compounds --output admet-merged.lock
+provsnap derive admet.lock \
+  --transform pubchem_compound_annotations \
+  --output admet-analysis.lock
+provsnap export admet-analysis.lock ./admet-parquet --format parquet --paper-kit
 ```
+
+You can also derive the 1-to-1 parsed annotation table (`--transform pubchem_parse_annotations`) or the compound-level merged table (`--transform pubchem_merge_compounds`) directly from `admet.lock`.
 
 ## Starter Recipe: SBDD Clinical Phase, Identifiers, and Safety
 
@@ -129,10 +133,10 @@ heading = "Drug Induced Liver Injury"
 sources = { include = ["FDA Liver Toxicity Knowledge Base (LTKB)"] }
 ```
 
-## Binding Affinity Through Version-Pinned BioAssays
+## Binding Affinity, Experimental Metadata, and Analysis-Ready Parquet Tables
 
 In PubChem, quantitative protein-ligand binding affinities (`Ki`, `Kd`, `IC50`, `EC50`, and `AC50`) live in PubChem BioAssay rather than inline PUG-View annotations (where `Drug Targets` and `Chemical-Target Interactions` are pointer tables).
-Use `[source.select.assays]` to pin exact `(version, revision)` BioAssay tables from depositors such as `BindingDB` (`CC-BY-3.0`), `ChEMBL` (`CC-BY-SA-3.0`), `IUPHAR/BPS Guide to PHARMACOLOGY` (`CC-BY-SA-4.0`), `NCGC`, and `DTP/NCI` alongside `pubchem.compounds` and `PDBe Structure Code` annotations ([ADR 0057](../adr/0057-pubchem-bioactivities.md)).
+Use `[source.select.assays]` to pin exact `(version, revision)` BioAssay tables from depositors such as `BindingDB` (`CC-BY-3.0`), `ChEMBL` (`CC-BY-SA-3.0`), `IUPHAR/BPS Guide to PHARMACOLOGY` (`CC-BY-SA-4.0`), `EPA ToxCast` (`30476`), `NCGC`, and `DTP/NCI` alongside `pubchem.compounds` and `PDBe Structure Code` annotations ([ADR 0057](../adr/0057-pubchem-bioactivities.md), [ADR 0104](../adr/0104-pubchem-bioassay-metadata-and-analysis-parquet.md)).
 
 ```toml
 name = "pubchem-binding-affinity"
@@ -163,17 +167,90 @@ ids = ["1798641", "1170824", "2013816", "705592"]
 sources = { include = ["BindingDB", "ChEMBL"] }
 ```
 
-Each pinned assay emits `exact`-tier `pubchem.bioactivities` rows (with verbatim `result_values` JSON for `Ki`, `Kd`, or `IC50` columns), `pubchem.bioactivity_compound_links`, and `pubchem.bioactivity_target_links` (carrying UniProt target accessions).
-When combining PubChem BioAssays with a direct `chembl` SQLite query in the same study, run `provsnap derive affinity.lock --transform chembl_pubchem_dedup --output affinity-dedup.lock` to flag ChEMBL-deposited rows explicitly before merging.
+Each pinned assay emits `exact`-tier `pubchem.bioactivities` rows preserving `assay_name`, `assay_source_id`, `assay_method`, `assay_description`, `assay_protocol`, `assay_comment`, `depositor_smiles`, `activity_url`, verbatim `result_values` JSON, and full CSV `RESULT_*` column definitions (`result_metadata`).
+Derive and export a single flat, analysis-ready Parquet table with `pubchem_bioaffinity_table`:
+
+```bash
+provsnap lock examples/pubchem-binding-affinity.toml --output affinity.lock
+provsnap derive affinity.lock \
+  --transform pubchem_bioaffinity_table \
+  --output affinity-analysis.lock
+provsnap export affinity-analysis.lock ./affinity-parquet \
+  --format parquet \
+  --paper-kit
+```
+
+### What the Analysis-Ready Parquet Tables Contain
+
+| Exported Parquet Table | Derivation Transform | Key Column Groups |
+| --- | --- | --- |
+| `derived.pubchem_bioaffinity.parquet` | `pubchem_bioaffinity_table` | **Identity & provenance:** `record_origin` (`assay_csv` or `bulk_summary`), `bioactivity_id`, `aid`, `version`, `revision`, `result_tag`, `sid`, `cid`, `source_name`, `source_dsn`, `assay_source_id`, `pmid`, `pdb_id`, `activity_url`, `is_chembl_duplicate`. **Binding affinity:** `activity_outcome`, `activity_score`, `activity_type`, `activity_relation`, `activity_value`, `activity_unit`, `activity_value_um`, `p_activity` (`-log10(value_M)`), `data_validity_comment`, `comment`. **Target metadata:** `target_accession`, `target_name`, `target_gene_id`, `target_tax_id`, `target_chembl_id`, `target_type`, `target_confidence`, `target_count`, `target_resolution` (`row_override`, `assay_single_target`, `assay_multi_target`, `assay_no_target`, or `bulk_row`). **Experimental context:** `assay_name`, `assay_method`, `assay_description`, `assay_protocol`, `assay_comment`. **Ligand structure & descriptors:** `depositor_smiles`, `smiles`, `connectivity_smiles`, `inchikey`, `molecular_formula`, `molecular_weight`, `xlogp`, `tpsa`. |
+| `derived.pubchem_compound_annotations.parquet` | `pubchem_compound_annotations` | **Compound & descriptors:** `cid`, `smiles`, `connectivity_smiles`, `inchikey`, `molecular_formula`, `molecular_weight`, `exact_mass`, `xlogp`, `tpsa`, `complexity`, `charge`, `h_bond_donor_count`, `h_bond_acceptor_count`, `rotatable_bond_count`, `heavy_atom_count`, `covalent_unit_count`. **Annotation provenance:** `annotation_id`, `anid`, `heading`, `base_heading`, `heading_type`, `is_complete_variant`, `has_complete_sibling`, `source_name`, `source_dsn`, `source_id`, `annotation_name`, `url`, `external_table_name`, `is_pointer`. **Parsed property:** `endpoint`, `parsed_value`, `parsed_value_high`, `parsed_unit`, `parsed_relation`, `temperature_c`, `parsed_text`, `item_count`, `parser_rule`, `value_text`. |
+
+Every exported Parquet file keeps provsnap's row-level `_license`, `_license_rule`, and `_record_sha256` columns and ships beside `croissant.json`, `ATTRIBUTION.md`, and `snapshot.lock`.
+You can query the exported Parquet tables directly in Python with PyArrow, Polars, or DuckDB:
+
+```python
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+
+# Filter to high-confidence quantitative Ki/Kd/IC50 measurements with p_activity >= 6 (<= 1 uM)
+bio = pq.read_table("affinity-parquet/derived.pubchem_bioaffinity.parquet")
+active_exact = bio.filter(
+    pc.and_(
+        pc.equal(bio["activity_relation"], "="),
+        pc.greater_equal(bio["p_activity"], 6.0),
+    )
+)
+
+# Deduplicate HSDB plain vs (Complete) records in one filter
+ann = pq.read_table("admet-parquet/derived.pubchem_compound_annotations.parquet")
+preferred = ann.filter(
+    pc.invert(
+        pc.and_(ann["has_complete_sibling"], pc.invert(ann["is_complete_variant"]))
+    )
+)
+```
+
+When combining PubChem BioAssays with a direct `chembl` SQLite snapshot in the same study, pass repeatable `--chembl-aid` flags to `pubchem_bioaffinity_table` or `chembl_pubchem_dedup` to mark overlapping AIDs explicitly via `is_chembl_duplicate`.
+
+## Offline Bulk Discovery and Streaming FTP Parsers
+
+Because `lock-v1` requires explicit AID lists in `[source.select.assays]`, large target-focused studies benefit from discovering AIDs offline against PubChem's bulk catalog (`Bioassay/Extras/bioassays.tsv.gz`) before locking exact assay versions.
+`provsnap.sources.pubchem.bulk` provides bounded streaming parsers for official NCBI bulk FTP files ([ADR 0069](../adr/0069-m4-split-into-api-and-bulk-milestones.md), [ADR 0104](../adr/0104-pubchem-bioassay-metadata-and-analysis-parquet.md)):
+
+- `parse_bioassays_tsv`: streams `Bioassay/Extras/bioassays.tsv.gz` with optional `wanted_aids`, `wanted_sources`, `wanted_uniprots`, `wanted_gene_ids`, and `wanted_tax_ids` filters for fast offline AID discovery.
+- `parse_bioactivities_tsv`: streams `Bioassay/Extras/bioactivities.tsv.gz` (preserving `Activity Unit`, `PMID`, `SID Group`, `Protein Accession`, `Gene ID`, and `Target TaxID`).
+- `parse_sdf_compounds` and `parse_cid_dates`: stream 2D `CURRENT-Full/SDF/*.sdf.gz` and `CID-Date.gz` with exact Merkle parity against PUG-REST CSV.
+- `parse_cid_smiles`, `parse_cid_inchikey`, and `parse_cid_synonyms`: stream `CID-SMILES.gz`, `CID-InChI-Key.gz`, and `CID-Synonym-filtered.gz` filtered to `wanted_cids`.
+
+```python
+from pathlib import Path
+from provsnap.sources.pubchem.bulk import parse_bioassays_tsv
+
+
+def chunks(path: Path, size: int = 1024 * 1024):
+    with path.open("rb") as handle:
+        while data := handle.read(size):
+            yield data
+
+
+egfr_assays = parse_bioassays_tsv(
+    chunks(Path("/path/to/bioassays.tsv.gz")),
+    wanted_uniprots=frozenset({"P00533"}),
+    wanted_sources=frozenset({"BindingDB", "ChEMBL"}),
+)
+aids = sorted({row.aid for row in egfr_assays})
+```
 
 ## External Table Pointers
 
 Some PubChem annotations (such as `EPA Ecotoxicity`, `IUPAC Digitized pKa Dataset` under `Dissociation Constants`, and `EPA Toxicity Values Database (ToxValDB)` under `Occupational Exposure Limits (OEL)`) store a pointer object (`{"ExternalTableName": "...", "ExternalTableNumRows": N}`) instead of inline text.
 `PubchemAdapter` marks every such annotation with `is_pointer = true` and preserves its `external_table_name` and verbatim `value_text`.
 Because PubChem's undocumented `sdqagent.cgi` endpoint returned HTTP 404 across all 22 collections we probed on 2026-12-09 ([ADR 0102](../adr/0102-pubchem-descriptors-pointers-and-prefetch.md)), provsnap never calls undocumented SDQ endpoints.
-Instead, `provsnap.pubchem_parse_annotations` extracts the normalized external collection name into `parsed_text` (with `parser_rule = "pointer.external_table"`, `endpoint = "external_table"`, and `parsed_value` set to `ExternalTableNumRows` when present), letting you cross-link directly to official adapters such as `rcsb` and `chembl`.
+Instead, `provsnap.pubchem_parse_annotations` and `provsnap.pubchem_compound_annotations` extract the normalized external collection name into `parsed_text` (with `parser_rule = "pointer.external_table"`, `endpoint = "external_table"`, and `parsed_value` set to `ExternalTableNumRows` when present), letting you cross-link directly to official adapters such as `rcsb` and `chembl`.
 
-## Request Ceilings and Politeness
+## Request Ceilings, Politeness, and Current Limitations
 
 By default, `PubchemAdapter` enforces a ceiling of 500 API requests to `https://pubchem.ncbi.nlm.nih.gov` and limits traffic to 4 requests per second with automatic `X-Throttling-Control` backoff ([ADR 0060](../adr/0060-pubchem-rate-and-throttling-status.md)).
 For large whole-heading harvests that span hundreds of pages, raise the per-run ceiling explicitly and run during off-peak hours (evenings and weekends US Eastern time):
@@ -184,4 +261,12 @@ provsnap lock large-admet.toml \
   --output large-admet.lock
 ```
 
-Once a snapshot is locked, run all parsing, license filtering, merging, and temporal splitting locally through `provsnap derive` without making another network request to PubChem.
+Key scope boundaries and rough edges documented in full in [ADR 0104](../adr/0104-pubchem-bioassay-metadata-and-analysis-parquet.md):
+
+- **Explicit AID lists and `Compound`-only headings:** `lock-v1` fixes seven raw `pubchem.*` record sets, restricts `heading_type` to `Compound`, and requires explicit AIDs in `[source.select.assays]` (use `parse_bioassays_tsv` for offline AID discovery).
+- **No 3D conformers or retired SDQ tables:** 3D conformers are excluded from `pubchem.compounds` to keep API-versus-2D-SDF Merkle parity, and `ExternalTableName` pointers are never scraped through retired `sdqagent.cgi` endpoints.
+- **Unparsed prose and depositor-native annotation units:** Narrative prose headings return `parser_rule = "unparsed"` rather than guessing measurements, and `derived.pubchem_compound_annotations` retains normalized depositor units (`mg/mL`, `g/L`, `mmHg`, `degC`).
+- **Bulk file size and mutability:** `bioactivities.tsv.gz` is 2.9 GiB gzipped (303.8M rows, `tier = "dated"`); prefer version-pinned `pubchem.bioactivities` (`tier = "exact"`) for targeted studies and keep `MAX_BYTES >= 4 GiB` when locking bulk summaries.
+- **Target identifier heterogeneity and unverified licenses:** BioAssays mix UniProt, RefSeq/GenBank, PDB chain, Gene ID, and TaxID identifiers (`derived.pubchem_bioaffinity` records `target_resolution` so multi-target assays never trigger Cartesian duplication), and `provsnap export` omits `LicenseRef-provsnap-unverified` rows by design (pass `--allow-noncommercial` for academic `CC-BY-NC` depositors).
+
+Once a snapshot is locked, run all parsing, binding-affinity assembly, license filtering, merging, temporal splitting, and Parquet exports locally through `provsnap derive` and `provsnap export` without making another network request to PubChem.

@@ -137,6 +137,7 @@ We would attempt to fetch external table rows through `sdqagent.cgi`.
 - [ADR 0095](0095-pubchem-api-adapter.md): the built-in PubChem API adapter.
 - [ADR 0096](0096-pubchem-record-schemas.md): PubChem record schemas and value preservation.
 - [ADR 0103](0103-pubchem-json-unpacking-annotation-parsers.md): JSON-unpacking, source-aware annotation parsers for ADMET and SBDD headings.
+- [ADR 0104](0104-pubchem-bioassay-metadata-and-analysis-parquet.md): modular BioAssay metadata, analysis-ready Parquet derivations, and the consolidated limitations and rough-edges inventory for PubChem.
 
 ## References
 

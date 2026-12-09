@@ -122,6 +122,7 @@ We would embed parsed columns directly inside `pubchem.annotations`.
 - [ADR 0035](0035-pubchem-fetch-paths.md): PubChem fetch paths and `(Complete)` heading variants.
 - [ADR 0096](0096-pubchem-record-schemas.md): `pubchem.annotations` verbatim JSON `value_text`.
 - [ADR 0102](0102-pubchem-descriptors-pointers-and-prefetch.md): expanded PubChem compound descriptors, pointer classification, and prefetch reuse.
+- [ADR 0104](0104-pubchem-bioassay-metadata-and-analysis-parquet.md): modular BioAssay metadata, analysis-ready Parquet derivations, and current PubChem limitations and rough edges.
 
 ## References
 

@@ -114,6 +114,7 @@ nav = [
       "adr/0099-chembl-adapter.md",
       "adr/0102-pubchem-descriptors-pointers-and-prefetch.md",
       "adr/0103-pubchem-json-unpacking-annotation-parsers.md",
+      "adr/0104-pubchem-bioassay-metadata-and-analysis-parquet.md",
     ] },
     { "Toolchain" = [
       "adr/0039-toolchain-pixi-hatchling-ruff.md",
