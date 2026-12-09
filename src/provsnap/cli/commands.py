@@ -357,7 +357,12 @@ def derive(  # noqa: PLR0913 - CLI options map directly to derivation parameters
         typer.Option(
             "--transform",
             metavar="TRANSFORM",
-            help="Built-in transform: license_filter or date_window.",
+            help=(
+                "Built-in transform: license_filter, date_window,"
+                " pubchem_parse_annotations, pubchem_merge_compounds,"
+                " chembl_pubchem_dedup, pubchem_compound_annotations,"
+                " or pubchem_bioaffinity_table."
+            ),
             show_default=False,
         ),
     ],
@@ -415,6 +420,18 @@ def derive(  # noqa: PLR0913 - CLI options map directly to derivation parameters
             show_default=False,
         ),
     ] = None,
+    chembl_aid: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--chembl-aid",
+            metavar="AID",
+            help=(
+                "ChEMBL AID to flag for chembl_pubchem_dedup or"
+                " pubchem_bioaffinity_table; repeatable."
+            ),
+            show_default=False,
+        ),
+    ] = None,
     json: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
 ) -> Invocation:
     """Derive a new deterministic snapshot lockfile from a parent lock."""
@@ -426,6 +443,7 @@ def derive(  # noqa: PLR0913 - CLI options map directly to derivation parameters
             before=before,
             allow_license=allow_license,
             mode=mode,
+            chembl_aid=chembl_aid,
         )
         result = run_blocking(
             lambda: derive_run(
@@ -868,22 +886,33 @@ def rebuild_data(rebuilt: Rebuilt) -> JsonValue:
 _NO_OPTION_DERIVE_TRANSFORMS: Final[Mapping[str, DeriveTransform]] = {
     "pubchem_parse_annotations": "pubchem_parse_annotations",
     "pubchem_merge_compounds": "pubchem_merge_compounds",
+    "pubchem_compound_annotations": "pubchem_compound_annotations",
+}
+_CHEMBL_AID_DERIVE_TRANSFORMS: Final[Mapping[str, DeriveTransform]] = {
     "chembl_pubchem_dedup": "chembl_pubchem_dedup",
+    "pubchem_bioaffinity_table": "pubchem_bioaffinity_table",
 }
 
 
-def _derive_params(
+def _reject_extra_options(options: tuple[object, ...], message: str) -> None:
+    if any(opt is not None for opt in options):
+        raise UsageError(message)
+
+
+def _derive_params(  # noqa: PLR0913 - CLI transform option validation
     *,
     transform: str,
     since: str | None,
     before: str | None,
     allow_license: list[str] | None,
     mode: str | None,
+    chembl_aid: list[str] | None = None,
 ) -> tuple[DeriveTransform, dict[str, object]]:
     if transform == "license_filter":
-        if since is not None or before is not None:
-            msg = "--since and --before apply only to --transform date_window"
-            raise UsageError(msg)
+        _reject_extra_options(
+            (since, before, chembl_aid),
+            "--since, --before, and --chembl-aid do not apply to license_filter",
+        )
         params: dict[str, object] = {}
         if allow_license is not None:
             params["allowed_licenses"] = list(allow_license)
@@ -891,20 +920,33 @@ def _derive_params(
             params["mode"] = mode
         return "license_filter", params
     if transform == "date_window":
-        if allow_license is not None or mode is not None:
-            msg = "--allow-license and --mode apply only to --transform license_filter"
-            raise UsageError(msg)
+        _reject_extra_options(
+            (allow_license, mode, chembl_aid),
+            "--allow-license, --mode, and --chembl-aid do not apply to date_window",
+        )
         return "date_window", {"since": since, "before": before}
+    aid_opt = _CHEMBL_AID_DERIVE_TRANSFORMS.get(transform)
+    if aid_opt is not None:
+        _reject_extra_options(
+            (since, before, allow_license, mode),
+            f"--transform {transform} takes no filter or window options",
+        )
+        aid_params: dict[str, object] = {}
+        if chembl_aid is not None:
+            aid_params["chembl_aids"] = list(chembl_aid)
+        return aid_opt, aid_params
     no_opt = _NO_OPTION_DERIVE_TRANSFORMS.get(transform)
     if no_opt is not None:
-        if any(opt is not None for opt in (since, before, allow_license, mode)):
-            msg = f"--transform {transform} takes no filter or window options"
-            raise UsageError(msg)
+        _reject_extra_options(
+            (since, before, allow_license, mode, chembl_aid),
+            f"--transform {transform} takes no filter, window, or AID options",
+        )
         return no_opt, {}
     msg = (
         f"unknown derivation transform {transform!r}; expected 'license_filter',"
         " 'date_window', 'pubchem_parse_annotations', 'pubchem_merge_compounds',"
-        " or 'chembl_pubchem_dedup'"
+        " 'chembl_pubchem_dedup', 'pubchem_compound_annotations',"
+        " or 'pubchem_bioaffinity_table'"
     )
     raise UsageError(msg)
 
