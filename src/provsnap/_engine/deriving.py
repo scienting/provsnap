@@ -155,6 +155,10 @@ _PARSED_SCHEMA: Final = pa.schema(
         pa.field("parsed_relation", pa.string(), nullable=True),
         pa.field("temperature_c", pa.float64(), nullable=True),
         pa.field("parser_rule", pa.string(), nullable=False),
+        pa.field("parsed_value_high", pa.float64(), nullable=True),
+        pa.field("parsed_text", pa.string(), nullable=True),
+        pa.field("endpoint", pa.string(), nullable=True),
+        pa.field("item_count", pa.int64(), nullable=False),
     ]
 )
 
@@ -615,8 +619,11 @@ async def _derive_pubchem_transform(
         )
         rows: list[dict[str, object]] = []
         for src_row in ann_table.to_pylist():
+            raw_dsn = src_row["source_dsn"]
             parsed = parse_annotation_value(
-                str(src_row["heading"]), str(src_row["value_text"])
+                str(src_row["heading"]),
+                str(src_row["value_text"]),
+                source_dsn=None if raw_dsn is None else str(raw_dsn),
             )
             raw_id = str(src_row["_id"])
             local = raw_id.split(":", 1)[1] if ":" in raw_id else raw_id
@@ -629,13 +636,17 @@ async def _derive_pubchem_transform(
                     "anid": int(src_row["anid"]),
                     "heading": str(src_row["heading"]),
                     "heading_type": str(src_row["heading_type"]),
-                    "source_dsn": src_row["source_dsn"],
+                    "source_dsn": raw_dsn,
                     "value_text": str(src_row["value_text"]),
                     "parsed_value": parsed.value,
                     "parsed_unit": parsed.unit,
                     "parsed_relation": parsed.relation,
                     "temperature_c": parsed.temperature_c,
                     "parser_rule": parsed.parser_rule,
+                    "parsed_value_high": parsed.value_high,
+                    "parsed_text": parsed.text_value,
+                    "endpoint": parsed.endpoint,
+                    "item_count": parsed.item_count,
                     "_license": str(src_row["_license"]),
                     "_license_rule": src_row["_license_rule"],
                 }
@@ -650,7 +661,7 @@ async def _derive_pubchem_transform(
             derived_from=[{"kind": "record_set", "digest": ann_entry.root_sha256}],
             transform_obj={
                 "id": PUBCHEM_PARSE_ANNOTATIONS_TRANSFORM,
-                "version": 1,
+                "version": 2,
                 "params": {},
                 "seed": None,
                 "tools": [],

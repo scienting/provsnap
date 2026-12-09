@@ -276,11 +276,16 @@ ids = ["1000", "2000"]
     assert (
         parsed_model.content.record_sets[0].name == "derived.pubchem_parsed_annotations"
     )
+    assert parsed_model.content.record_sets[0].transform is not None
+    assert parsed_model.content.record_sets[0].transform.version == 2
     assert provsnap.verify(parsed_lock).ok is True
     parsed_tbl = provsnap.read_table(parsed_lock, "derived.pubchem_parsed_annotations")
     assert parsed_tbl.num_rows == 3
+    for col in ("parsed_value_high", "parsed_text", "endpoint", "item_count"):
+        assert col in parsed_tbl.column_names
     assert all(
-        r["parser_rule"] == "solubility.numeric_unit" for r in parsed_tbl.to_pylist()
+        r["parser_rule"] == "solubility.numeric_unit" and r["item_count"] == 1
+        for r in parsed_tbl.to_pylist()
     )
 
     # 2. `pubchem_merge_compounds` (Complete HSDB preferred; HSDB+DrugBank -> CONFLICT)
