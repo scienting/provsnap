@@ -9,8 +9,6 @@ ids = ["2244", "3672"]
 
 [[source.select.compounds.headings]]
 heading = "LogP"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
 
 [[source.select.compounds.headings]]
 heading = "Solubility"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
