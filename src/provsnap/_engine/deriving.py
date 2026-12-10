@@ -88,6 +88,10 @@ from provsnap._engine.pubchem_derivations import (
     PUBCHEM_TRANSFORMS,
     derive_pubchem_transform,
 )
+from provsnap._engine.rcsb_derivations import (
+    RCSB_TRANSFORMS,
+    derive_rcsb_transform,
+)
 from provsnap._engine.settings import read_settings
 from provsnap._engine.tagging import LicenseTagger
 from provsnap._engine.upkeep import resolve_home_if_needed
@@ -109,6 +113,9 @@ type DeriveTransform = Literal[
     "chembl_pubchem_dedup",
     "pubchem_compound_annotations",
     "pubchem_bioaffinity_table",
+    "rcsb_complex_table",
+    "rcsb_protein_ml_table",
+    "rcsb_pubchem_join",
 ]
 """The built-in derivation transform names accepted by `derive`."""
 
@@ -117,9 +124,12 @@ _ALL_TRANSFORMS: Final = frozenset(
         "license_filter",
         "date_window",
         *PUBCHEM_TRANSFORMS,
+        *RCSB_TRANSFORMS,
     }
 )
 _PUBCHEM_TRANSFORMS: Final = PUBCHEM_TRANSFORMS
+_RCSB_TRANSFORMS: Final = RCSB_TRANSFORMS
+_CUSTOM_TRANSFORMS: Final = PUBCHEM_TRANSFORMS | RCSB_TRANSFORMS
 _DEDUP_KEYS: Final = frozenset({"chembl_aids"})
 
 type Notice = Callable[[str], object]
@@ -226,7 +236,7 @@ async def derive_run(  # noqa: PLR0913 - explicit derivation options
 
     selected = (
         []
-        if transform in _PUBCHEM_TRANSFORMS
+        if transform in _CUSTOM_TRANSFORMS
         else _select_record_sets(parent, record_set)
     )
     settings = read_settings(environ)
@@ -260,6 +270,16 @@ async def derive_run(  # noqa: PLR0913 - explicit derivation options
                     transform=transform,
                     parent=parent,
                     dedup_aids=dedup_aids,
+                    store=store,
+                    tables=tables,
+                )
+                content_entries.append(c_entry)
+                licensing_entries.append(l_entry)
+                remaining_licenses.update(lics)
+            elif transform in _RCSB_TRANSFORMS:
+                c_entry, l_entry, lics = await derive_rcsb_transform(
+                    transform=transform,
+                    parent=parent,
                     store=store,
                     tables=tables,
                 )

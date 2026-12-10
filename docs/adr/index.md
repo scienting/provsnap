@@ -116,3 +116,4 @@ Each record ends with its open questions, and a question that deserves significa
 | [0105](0105-snapshot-inspection-lineage-and-transformation-audit.md) | CLI Snapshot Inspection, Lineage Tracing, Transformation Audits, and Flow Diagrams | Architecture | Accepted |
 | [0106](0106-rcsb-search-queries-csm-and-record-sets.md) | RCSB Search API Queries, Multi-Granularity Scoping, Computed Structure Models, and Opt-in Record Sets | Sources and Storage | Accepted |
 | [0107](0107-modular-rcsb-v2-schemas-search-and-files.md) | Modular RCSB Adapter v2, Enriched Structural Schemas, Search API v2 Compilation, and Multi-Kind Files | Sources and Storage | Accepted |
+| [0108](0108-rcsb-analysis-parquet-derivations-and-guide.md) | RCSB Analysis-Ready Parquet Derivations, Cross-Source PubChem Joins, and User Guide | Sources and Storage | Accepted |

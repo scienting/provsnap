@@ -1,0 +1,29 @@
+name = "rcsb-protein-ml"
+version = "1"
+
+[[source]]
+id = "rcsb"
+as_of = 2026-12-02
+
+[source.select]
+record_sets = [
+    "entries",
+    "polymer_entities",
+    "polymer_instances",
+    "assemblies",
+    "files",
+]
+files = ["bcif"]
+results_content_type = ["experimental", "computational"]
+
+[source.select.sources]
+exclude = ["ModelArchive"]
+
+[source.select.search]
+return_type = "polymer_entity"
+
+[source.select.search.filters]
+polymer_types = ["Protein"]
+resolution_max = 2.5
+sequence_length_min = 50
+sequence_length_max = 1024

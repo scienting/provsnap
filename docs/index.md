@@ -41,6 +41,7 @@ It supports Linux and macOS, and does not support Windows.
 
 - [Quickstart](quickstart.md): install provsnap, run the 60-second offline demo, lock real sources, read verified tables, and move bundles offline.
 - [HPC and Benchmark Workflows](guides/hpc-and-benchmarks.md): multi-source benchmarks, login-node staging, shared stores, and read-only container stores.
+- [RCSB PDB Structures](guides/rcsb-structures.md): post-legacy extended PDB IDs, Search API v2 queries, CSM licensing, multi-kind files, and analysis-ready Parquet derivations.
 - [API Reference](api.md): the public synchronous and asynchronous Python interfaces.
 - [Lock-File Specification](spec/README.md): the normative, approved definition of lock version 1 and of every hash in it, with its known-answer vectors.
 - [Architecture Decision Records](adr/index.md): our design decisions, each with its context, the prior art, the options we weighed, the rules we chose, and the questions that remain open.
