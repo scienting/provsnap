@@ -26,9 +26,27 @@ from provsnap._core.ids import (
     canonical_pdb_id,
     id_file_place,
     id_tokens,
+    is_csm_id,
     normalize_aids,
     normalize_ids,
 )
+
+
+@pytest.mark.parametrize(
+    ("token", "canonical"),
+    [
+        ("PDB_00006OAV", "pdb_00006oav"),
+        ("pDb_1000AbCd", "pdb_1000abcd"),
+        ("AF_AFP00533F1", "AF_AFP00533F1"),
+        ("af_afp00533f1", "AF_AFP00533F1"),
+        ("MA_MABAKCE0001", "MA_MABAKCE0001"),
+        ("ma_mabakce0001", "MA_MABAKCE0001"),
+    ],
+)
+def test_a_pdb_id_becomes_its_extended_form(token: str, canonical: str) -> None:
+    """Extended PDB ID (lowercase) or CSM ID (uppercase)."""
+    assert canonical_pdb_id(token) == canonical
+    assert is_csm_id(canonical) is canonical.startswith(("AF_", "MA_"))
 
 
 @pytest.mark.parametrize(
@@ -38,13 +56,19 @@ from provsnap._core.ids import (
         ("6oav", "pdb_00006oav"),
         ("1ABC", "pdb_00001abc"),
         ("9zZz", "pdb_00009zzz"),
-        ("PDB_00006OAV", "pdb_00006oav"),
-        ("pDb_1000AbCd", "pdb_1000abcd"),
     ],
 )
-def test_a_pdb_id_becomes_its_extended_form(token: str, canonical: str) -> None:
-    """Four characters or an extended ID, in ASCII lowercase."""
-    assert canonical_pdb_id(token) == canonical
+def test_legacy_four_char_pdb_ids_are_rejected_in_recipes_but_accepted_upstream(
+    token: str, canonical: str
+) -> None:
+    """Recipes reject legacy 4-char PDB codes; upstream normalization accepts them."""
+    with raises_exactly(
+        InvalidSelectionIdError,
+        "the token uses a legacy 4-character PDB code; use the 12-character"
+        " extended PDB ID form (pdb_0000xxxx)",
+    ):
+        canonical_pdb_id(token)
+    assert canonical_pdb_id(token, allow_legacy=True) == canonical
 
 
 @pytest.mark.parametrize(
@@ -55,6 +79,8 @@ def test_a_pdb_id_becomes_its_extended_form(token: str, canonical: str) -> None:
         "A6OV",
         "pdb_6oav",
         "pdb-00006oav",
+        "AF_123",
+        "XX_123456",
         " 6OAV",
         "6OAV\n",
         "6\u00d8AV",
@@ -64,12 +90,14 @@ def test_a_bad_pdb_id_is_refused(token: str) -> None:
     """Matched whole, with nothing trimmed; the message names the token's place."""
     with raises_exactly(
         InvalidSelectionIdError,
-        "the token is not a PDB ID: four characters, or pdb_ and eight",
+        "the token is not an RCSB ID: extended PDB ID (pdb_ and eight"
+        " characters) or Computed Structure Model ID (AF_/MA_)",
     ):
         canonical_pdb_id(token)
     with raises_exactly(
         InvalidSelectionIdError,
-        "ids[3] is not a PDB ID: four characters, or pdb_ and eight",
+        "ids[3] is not an RCSB ID: extended PDB ID (pdb_ and eight"
+        " characters) or Computed Structure Model ID (AF_/MA_)",
     ):
         canonical_pdb_id(token, "ids[3]")
 
@@ -179,7 +207,10 @@ def test_a_list_of_aids_is_an_id_list_of_its_own() -> None:
 
 def test_an_id_list_is_canonical_unique_and_sorted() -> None:
     """Order, case, and duplicates do not matter; byte order, not numbers."""
-    assert normalize_ids("rcsb", ["6OAV", "pdb_00006oav", "1hhb"]) == [
+    assert normalize_ids(
+        "rcsb", ["PDB_00006OAV", "pdb_00006oav", "pdb_00001hhb", "af_afp00533f1"]
+    ) == [
+        "AF_AFP00533F1",
         "pdb_00001hhb",
         "pdb_00006oav",
     ]
@@ -192,13 +223,29 @@ def test_an_id_list_is_canonical_unique_and_sorted() -> None:
     [
         (
             "rcsb",
-            ["6OAV", "1HHB", "6OA", "6OAVX"],
-            "the token at index 2 is not a PDB ID: four characters, or pdb_ and eight",
+            ["pdb_00006oav", "pdb_00001hhb", "6OA", "6OAVX"],
+            (
+                "the token at index 2 is not an RCSB ID: extended PDB ID"
+                " (pdb_ and eight characters) or Computed Structure Model ID"
+                " (AF_/MA_)"
+            ),
         ),
         (
             "rcsb",
             ["6OA"],
-            "the token at index 0 is not a PDB ID: four characters, or pdb_ and eight",
+            (
+                "the token at index 0 is not an RCSB ID: extended PDB ID"
+                " (pdb_ and eight characters) or Computed Structure Model ID"
+                " (AF_/MA_)"
+            ),
+        ),
+        (
+            "rcsb",
+            ["6OAV"],
+            (
+                "the token at index 0 uses a legacy 4-character PDB code; use"
+                " the 12-character extended PDB ID form (pdb_0000xxxx)"
+            ),
         ),
         (
             "pubchem",
@@ -226,9 +273,10 @@ def test_an_id_list_names_its_bad_token_by_the_callers_place() -> None:
     """The caller says where each index stands."""
     with raises_exactly(
         InvalidSelectionIdError,
-        "ids[1] is not a PDB ID: four characters, or pdb_ and eight",
+        "ids[1] is not an RCSB ID: extended PDB ID (pdb_ and eight characters)"
+        " or Computed Structure Model ID (AF_/MA_)",
     ):
-        normalize_ids("rcsb", ["1HHB", "x"], lambda index: f"ids[{index}]")
+        normalize_ids("rcsb", ["pdb_00001hhb", "x"], lambda index: f"ids[{index}]")
     with raises_exactly(
         InvalidSelectionIdError,
         "assays.ids[3] is not an assay ID: ASCII digits, not all 0",

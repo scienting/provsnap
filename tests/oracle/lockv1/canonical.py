@@ -36,6 +36,7 @@ _TIMESTAMP = re.compile(
     r"([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z"
 )
 _ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+_ASCII_UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 SURROGATE = re.compile("[\\ud800-\\udfff]")
 """A surrogate code point, which no string may hold."""
 _SHORT_ESCAPES = {
@@ -173,6 +174,18 @@ def ascii_lower(text: str) -> str:
         The string in ASCII lowercase; every other character is unchanged.
     """
     return text.translate(_ASCII_LOWER)
+
+
+def ascii_upper(text: str) -> str:
+    """Map `a` to `z` onto `A` to `Z`, and nothing else.
+
+    Args:
+        text: The string.
+
+    Returns:
+        The string in ASCII uppercase; every other character is unchanged.
+    """
+    return text.translate(_ASCII_UPPER)
 
 
 def check_text(text: str) -> str:

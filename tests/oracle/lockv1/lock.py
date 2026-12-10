@@ -90,7 +90,7 @@ _UPSTREAM_STATE = re.compile(r"[\x20-\x7e]{1,255}")
 _SHORT_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
 _FILE_NAME = re.compile(r"[\x21-\x2e\x30-\x5b\x5d-\x7e]{1,255}")
 _TRANSFORM_ID = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
-_PDB_ID = re.compile(r"pdb_[0-9a-z]{8}")
+_PDB_ID = re.compile(r"(?:pdb_[0-9a-z]{8}|(?:AF|MA)_[0-9A-Z_-]{4,64})")
 _CID = re.compile(r"[1-9][0-9]{0,15}")
 _SRC_ID = re.compile(r"(?:0|[1-9][0-9]{0,15})")
 _MISSING_REASONS = "removed not_found after_pin outside_window"
@@ -785,10 +785,11 @@ def _check_options(source_id: str, selection: _Selection) -> dict[str, str]:
     every_id = [(f"{path}.ids[{j}]", i) for j, i in enumerate(ids or [])]
     every_id += [(f"{path}.missing[{j}].id", i) for j, (i, _) in enumerate(missing)]
     if source_id == "rcsb":
-        kinds = "mmcif bcif"
-        _option_list(selection, "files", "files", lambda v, p: _choice(v, p, kinds))
+        content_types = _check_rcsb(selection)
         for member, i in every_id:
             _string(i, member, _PDB_ID)
+            if i.startswith(("AF_", "MA_")) and "computational" not in content_types:
+                _bad(member, "CSM ID requires computational in results_content_type")
     elif source_id == "pubchem":
         for member, i in every_id:
             _pubchem_id(i, member)
@@ -811,23 +812,70 @@ def _check_options(source_id: str, selection: _Selection) -> dict[str, str]:
     return {}
 
 
-def _option_list(
-    selection: _Selection,
-    member: str,
-    record_set: str,
-    check: Callable[[object, str], str],
-) -> None:
-    """Check the one list that `rcsb` options hold.
-
-    It is sorted, and it is not empty exactly when the selection requests
-    `record_set`.
-    """
+def _check_rcsb(selection: _Selection) -> set[str]:
+    """Check the options of an `rcsb` selection."""
     path = f"{selection.path}.options"
-    given = _array(_object(selection.options, path, member)[member], f"{path}.{member}")
-    values = [check(item, f"{path}.{member}[{j}]") for j, item in enumerate(given)]
-    _sorted(f"{path}.{member}", [(value,) for value in values])
-    if bool(values) != (record_set in selection.shorts):
-        _bad(f"{path}.{member}", f"not empty exactly when {record_set} is requested")
+    options = _object(
+        selection.options,
+        path,
+        "files filters query results_content_type return_type similarity sources",
+    )
+    kinds = "assembly_mmcif bcif ccd_cif mmcif sf_cif validation_cif validation_xml"
+    raw_files = _array(options["files"], f"{path}.files")
+    file_vals = [
+        _choice(v, f"{path}.files[{j}]", kinds) for j, v in enumerate(raw_files)
+    ]
+    _sorted(f"{path}.files", [(v,) for v in file_vals])
+    if bool(file_vals) != ("files" in selection.shorts):
+        _bad(f"{path}.files", "not empty exactly when files is requested")
+
+    _choice(
+        options["return_type"],
+        f"{path}.return_type",
+        "assembly entry non_polymer_entity polymer_entity",
+    )
+
+    raw_ct = _array(options["results_content_type"], f"{path}.results_content_type")
+    if not raw_ct:
+        _bad(f"{path}.results_content_type", "not empty")
+    ct_vals = [
+        _choice(v, f"{path}.results_content_type[{j}]", "computational experimental")
+        for j, v in enumerate(raw_ct)
+    ]
+    _sorted(f"{path}.results_content_type", [(v,) for v in ct_vals])
+
+    _source_filter(options["sources"], f"{path}.sources")
+
+    filters = options["filters"]
+    if filters is not None and (not isinstance(filters, dict) or not filters):
+        _bad(f"{path}.filters", "a non-empty object or null")
+
+    similarity = options["similarity"]
+    if similarity is not None:
+        raw_sim = _array(similarity, f"{path}.similarity")
+        if not raw_sim:
+            _bad(f"{path}.similarity", "not empty")
+        sim_keys: list[bytes] = []
+        for j, clause in enumerate(raw_sim):
+            if not isinstance(clause, dict):
+                _bad(f"{path}.similarity[{j}]", "an object")
+            _choice(
+                clause.get("kind"),
+                f"{path}.similarity[{j}].kind",
+                "chemical sequence structure",
+            )
+            sim_keys.append(jcs(clause))
+        if len(sim_keys) != len(set(sim_keys)) or sim_keys != sorted(sim_keys):
+            _bad(f"{path}.similarity", "sorted by canonical JSON with no duplicates")
+
+    query = options["query"]
+    if query is not None:
+        if not isinstance(query, str) or not query:
+            _bad(f"{path}.query", "a non-empty string or null")
+        if filters is not None or similarity is not None:
+            _bad(path, "query is mutually exclusive with filters and similarity")
+
+    return set(ct_vals)
 
 
 def _check_pubchem(selection: _Selection) -> None:

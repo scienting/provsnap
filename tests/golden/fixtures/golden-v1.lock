@@ -1,6 +1,6 @@
 {
   "lock_version": 1,
-  "snapshot_id": "sha256:a81781cdd3a41cdf434494eb3c714c2ed6a4a18b9a7afa4e5d3a7200586884ef",
+  "snapshot_id": "sha256:b26a02955e45a3756ff29d58838f9733651905f4c442f2382dddb89cf8e00023",
   "licensing_id": "sha256:d0b72f1eb73bc9b46cce485c94855de7c7bcf0f3c9645711a86297af2a222e4c",
   "content": {
     "name": "golden-m1",
@@ -258,7 +258,18 @@
           "options": {
             "files": [
               "mmcif"
-            ]
+            ],
+            "return_type": "entry",
+            "results_content_type": [
+              "experimental"
+            ],
+            "sources": {
+              "exclude": null,
+              "include": null
+            },
+            "filters": null,
+            "similarity": null,
+            "query": null
           }
         }
       }

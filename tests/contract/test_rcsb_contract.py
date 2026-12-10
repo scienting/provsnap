@@ -187,7 +187,7 @@ id = "rcsb"
 as_of = 2026-12-02
 
 [source.select]
-ids = ["4HHB", "9ZPA"]
+ids = ["pdb_00004hhb", "pdb_00009zpa"]
 record_sets = ["entries", "polymer_entities", "ligands", "files"]
 files = ["mmcif", "bcif"]
 """
@@ -227,7 +227,7 @@ id = "rcsb"
 as_of = 2026-06-10
 
 [source.select]
-ids = ["1HHB", "4HHB", "9ZPA", "9ZZZ"]
+ids = ["pdb_00001hhb", "pdb_00004hhb", "pdb_00009zpa", "pdb_00009zzz"]
 record_sets = ["entries"]
 
 [source.select.public]

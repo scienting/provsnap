@@ -1516,7 +1516,7 @@ The record sets of `chembl` are its queries, so their names are not a closed lis
 
 **The source filter.**
 A source filter keeps or drops records by the contributor that upstream names for each of them.
-It has one shape wherever this section gives a member `sources`: on a heading entry and on the bioactivity part of a `pubchem` selection, and on a query of a `chembl` selection.
+It has one shape wherever this section gives a member `sources`: on a heading entry and on the bioactivity part of a `pubchem` selection, on a query of a `chembl` selection, and on an `rcsb` selection.
 
 | Member | Type | Constraint |
 | --- | --- | --- |
@@ -1543,11 +1543,21 @@ The rules of the source filter follow.
    Only a requested ID that a filter drops is listed, in the `missing` list of its part, with the reason `excluded_source` (section 9.4).
 
 **`rcsb`.**
-`{"files": [...]}`.
-An `rcsb` selection has no source filter in lock version 1.
-`files` is a sorted array of file kinds, each `mmcif` or `bcif`.
-It is not empty exactly when `select.record_sets` includes `files`.
-Every ID in `select.ids` and `select.missing` matches `^pdb_[0-9a-z]{8}$`.
+`{"files": [...], "filters": ..., "query": ..., "results_content_type": [...], "return_type": ..., "similarity": ..., "sources": ...}`.
+All seven members are always present, with defaults written out (section 11.1 rule 4):
+
+| Member | Type | Constraint |
+| --- | --- | --- |
+| `files` | array of strings | Sorted array of file kinds, each one of `assembly_mmcif`, `bcif`, `ccd_cif`, `mmcif`, `sf_cif`, `validation_cif`, or `validation_xml`. Not empty exactly when `select.record_sets` includes `files`. Legacy `.pdb` format is never supported. |
+| `return_type` | string | One of `entry`, `polymer_entity`, `assembly`, or `non_polymer_entity`. Default `entry`. |
+| `results_content_type` | array of strings | Sorted non-empty subset of `computational` and `experimental`. Default `["experimental"]`. |
+| `sources` | object | A source filter on `provenance_source` (for example `PDB`, `AlphaFoldDB`, `ModelArchive`). Default `{"exclude": null, "include": null}`. |
+| `filters` | object or null | Normalized structured Search API attribute filters, following the general rules of section 9.1 (floating-point thresholds are encoded as canonical RFC 8785 decimal strings so the lock holds no JSON floats). Non-empty when an object; null when no structured filters are stated. |
+| `similarity` | array of objects or null | Non-empty array of normalized similarity clauses (`kind` in `chemical`, `sequence`, `structure`; floating-point cutoffs encoded as canonical RFC 8785 decimal strings), sorted by their canonical JSON. Null when none are stated. |
+| `query` | string or null | Canonical RFC 8785 JSON text of a raw RCSB Search API v2 query. Not empty when a string; null when none is stated. Mutually exclusive with `filters` and `similarity`. |
+
+Every ID in `select.ids` and `select.missing` matches `^pdb_[0-9a-z]{8}$` (experimental PDB) or `^(AF|MA)_[0-9A-Z_-]{4,64}$` (Computed Structure Models).
+A Computed Structure Model ID in `select.ids` or `select.missing` is permitted only when `results_content_type` includes `computational`.
 The record set `rcsb.files` describes its files (section 9.6): in a lock made from a recipe its `inputs` is `observed`, and so its `derived_from` is empty.
 A reader checks this.
 
@@ -1998,15 +2008,18 @@ An empty list is never read as no list.
 For a source that can discover its units, that reading would turn an empty file into a selection of everything in the window.
 For a `pubchem` selection, it would drop a part without a word.
 
-**`rcsb` (PDB entry IDs).**
-The canonical form is the extended PDB ID in ASCII lowercase: `pdb_` followed by eight characters from `0-9a-z`.
+**`rcsb` (extended PDB entry and Computed Structure Model IDs).**
+For experimental PDB entries, recipes MUST supply the 12-character extended PDB ID (`pdb_` followed by eight characters from `0-9A-Za-z`); legacy four-character PDB codes (such as `6OAV`) are rejected with `recipe.invalid_id`.
+The canonical form is ASCII lowercase (`pdb_` followed by eight characters from `0-9a-z`).
+For Computed Structure Models (CSMs), the canonical form is the uppercase RCSB model identifier beginning with `AF_` or `MA_`.
 
 | Token matches | Canonical form |
 | --- | --- |
-| `^[0-9][0-9A-Za-z]{3}$` (a four-character ID) | `pdb_0000` followed by the token in ASCII lowercase |
-| `^[Pp][Dd][Bb]_[0-9A-Za-z]{8}$` (an extended ID) | The token in ASCII lowercase |
+| `^[Pp][Dd][Bb]_[0-9A-Za-z]{8}$` (an extended PDB ID) | The token in ASCII lowercase |
+| `^([Aa][Ff]|[Mm][Aa])_[0-9A-Za-z_-]{4,64}$` (a CSM ID) | The token in ASCII uppercase |
 
-So `6OAV`, `6oav`, and `PDB_00006OAV` all become `pdb_00006oav`.
+So `PDB_00006OAV` becomes `pdb_00006oav`, and `af_afp00533f1` becomes `AF_AFP00533F1`.
+CSM IDs are accepted in a recipe's `rcsb` selection only when `results_content_type` includes `computational`.
 
 **`pubchem` (compound IDs).**
 A token MUST match `^0*[1-9][0-9]*$`.
@@ -2061,11 +2074,15 @@ Vectors: `pin-*`.
    A date-time is rejected with `date.invalid`.
    `closed` and `excluded` are computed by sections 12.4 and 9.5.
 2. **`rcsb`.**
-   The record sets are `entries`, `files`, `ligands`, and `polymer_entities`.
-   The file kinds are `bcif` and `mmcif`.
+   The record sets are `assemblies`, `binding_affinities`, `citations`, `entries`, `files`, `ligands`, `nonpolymer_instances`, `polymer_entities`, and `polymer_instances`.
+   The file kinds are `assembly_mmcif`, `bcif`, `ccd_cif`, `mmcif`, `sf_cif`, `validation_cif`, and `validation_xml`.
    When the recipe states no record sets, the selection has `entries`, `ligands`, and `polymer_entities`, and `files` as well when the recipe states file kinds.
    When `files` is selected and the recipe states no kind, the kind is `mmcif`.
    `options.files` is the list of kinds, deduplicated and sorted, and is empty when `files` is not selected.
+   `options.results_content_type` is deduplicated and sorted from `computational` and `experimental`, defaulting to `["experimental"]`.
+   `options.sources` is normalized as a source filter (rule 8), defaulting to `{"exclude": null, "include": null}`.
+   `options.return_type` defaults to `entry`.
+   When the recipe states `[source.select.search]`, `query` and `query_file` are mutually exclusive and mutually exclusive with `filters` and `similarity`, and a raw JSON query is canonicalized with RFC 8785 before entering `options.query`; unused `filters`, `similarity`, and `query` are `null`.
 3. **`pubchem`.**
    The record sets are `annotation_compound_links`, `annotations`, `bioactivities`, `bioactivity_compound_links`, `bioactivity_summaries`, `bioactivity_target_links`, and `compounds`.
    A selection states up to three parts: whole headings, named compounds, and assays (section 9.12).

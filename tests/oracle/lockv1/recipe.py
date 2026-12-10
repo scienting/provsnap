@@ -18,7 +18,14 @@ import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import cast
 
-from .canonical import ascii_lower, check_text, in_domain, parse_date, text_from_file
+from .canonical import (
+    ascii_lower,
+    ascii_upper,
+    check_text,
+    in_domain,
+    parse_date,
+    text_from_file,
+)
 from .errors import fail
 from .records import ID_PREFIX, passes_query_sources, query_standard_values
 from .rules import interval, outcome
@@ -33,10 +40,32 @@ VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}")
 RELEASE = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]{0,63}")
 """The pattern of a release identifier."""
 
-RCSB_RECORD_SETS = frozenset({"entries", "files", "ligands", "polymer_entities"})
+RCSB_RECORD_SETS = frozenset(
+    {
+        "assemblies",
+        "binding_affinities",
+        "citations",
+        "entries",
+        "files",
+        "ligands",
+        "nonpolymer_instances",
+        "polymer_entities",
+        "polymer_instances",
+    }
+)
 """The record sets of the `rcsb` source."""
 
-RCSB_FILE_KINDS = frozenset({"bcif", "mmcif"})
+RCSB_FILE_KINDS = frozenset(
+    {
+        "assembly_mmcif",
+        "bcif",
+        "ccd_cif",
+        "mmcif",
+        "sf_cif",
+        "validation_cif",
+        "validation_xml",
+    }
+)
 """The file kinds of the `rcsb` source."""
 
 PUBCHEM_RECORD_SETS = frozenset(
@@ -61,7 +90,21 @@ MAX_RECIPE_BYTES = 64 * 2**20
 _PARTS: dict[str, tuple[frozenset[str], frozenset[str], dict[str, str]]] = {
     # What each built-in selection takes; the parts of which it needs at least
     # one; and the part that a stated part needs beside it.
-    "rcsb": (frozenset({"ids", "window", "record_sets", "files"}), frozenset(), {}),
+    "rcsb": (
+        frozenset(
+            {
+                "ids",
+                "window",
+                "record_sets",
+                "files",
+                "results_content_type",
+                "search",
+                "sources",
+            }
+        ),
+        frozenset(),
+        {},
+    ),
     "pubchem": (
         frozenset(
             {
@@ -90,8 +133,8 @@ _PARTS: dict[str, tuple[frozenset[str], frozenset[str], dict[str, str]]] = {
 _QUERY_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
 _MAY_BE_EMPTY = frozenset({"files", "headings", "compound_headings"})
 _WHITESPACE = " \t\n\r\x0c\x0b"
-_PDB_SHORT = re.compile(r"[0-9][0-9A-Za-z]{3}")
 _PDB_EXTENDED = re.compile(r"[Pp][Dd][Bb]_[0-9A-Za-z]{8}")
+_CSM_ID = re.compile(r"([Aa][Ff]|[Mm][Aa])_[0-9A-Za-z_-]{4,64}")
 _CID = re.compile(r"0*[1-9][0-9]*")
 _UPSTREAM_REASONS = ("removed", "not_found", "after_pin")
 _DIGITS = re.compile(r"[0-9]+")
@@ -188,10 +231,10 @@ def canonical_id(source: str, token: str) -> str:
         LockV1Error: `recipe.invalid_id` for a token outside its source's grammar or
             range.
     """
-    if source == "rcsb" and _PDB_SHORT.fullmatch(token):
-        return "pdb_0000" + ascii_lower(token)
     if source == "rcsb" and _PDB_EXTENDED.fullmatch(token):
         return ascii_lower(token)
+    if source == "rcsb" and _CSM_ID.fullmatch(token):
+        return ascii_upper(token)
     if source == "pubchem" and _CID.fullmatch(token):
         digits = token.lstrip("0")
         if in_domain(digits):
@@ -341,7 +384,18 @@ def rcsb_selection(
     if kinds_stated and "files" not in chosen:
         fail("recipe.invalid_selection", "file kinds are stated without files")
     kinds = sorted(set(files or ["mmcif"])) if "files" in chosen else []
-    return {"record_sets": sorted(chosen), "options": {"files": kinds}}
+    return {
+        "record_sets": sorted(chosen),
+        "options": {
+            "files": kinds,
+            "return_type": "entry",
+            "results_content_type": ["experimental"],
+            "sources": {"exclude": None, "include": None},
+            "filters": None,
+            "similarity": None,
+            "query": None,
+        },
+    }
 
 
 def _record_sets(

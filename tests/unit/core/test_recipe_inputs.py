@@ -261,7 +261,10 @@ CANARIES = (
 DOTENV = f"# settings\nAWS_ACCESS_KEY_ID=AKIACANARY7F3A9C2E\n{CANARY_LINE}\n"
 """A whole `.env` file that a recipe names as an ID file by mistake."""
 
-PDB_RULE = "is not a PDB ID: four characters, or pdb_ and eight"
+PDB_RULE = (
+    "is not an RCSB ID: extended PDB ID (pdb_ and eight characters) or"
+    " Computed Structure Model ID (AF_/MA_)"
+)
 CID_RULE = "is not a compound ID: ASCII digits, not all 0"
 AID_RULE = "is not an assay ID: ASCII digits, not all 0"
 
@@ -288,7 +291,12 @@ IN_A_LIST = f'{COMPOUNDS}ids = ["2244", {CANARY_LINE}]'
     [
         (
             '[[source]]\nid = "rcsb"\n[source.select]\nids_file = "pdb_ids.txt"',
-            {"pdb_ids.txt": f"6OAV 1HHB\n4HHB\n{CANARY_LINE}\n7XYZ\n".encode()},
+            {
+                "pdb_ids.txt": (
+                    "pdb_00006oav pdb_00001hhb\npdb_00004hhb\n"
+                    f"{CANARY_LINE}\npdb_00007xyz\n"
+                ).encode()
+            },
             InvalidSelectionIdError,
             f"token 1 on line 3 of the ID file 'pdb_ids.txt' {PDB_RULE}",
         ),
@@ -331,7 +339,7 @@ IN_A_LIST = f'{COMPOUNDS}ids = ["2244", {CANARY_LINE}]'
         (
             (
                 '[[source]]\nid = "rcsb"\n[source.select]\n'
-                f'ids = ["6OAV", "{CANARY_LINE}"]'
+                f'ids = ["pdb_00006oav", "{CANARY_LINE}"]'
             ),
             {},
             InvalidSelectionIdError,
@@ -504,6 +512,10 @@ RECIPE_FIELDS: dict[str, dict[str, str]] = {
         "ids_file": "the path of an ID file in the recipe's directory",
         "record_sets": "short names of record sets",
         "files": "file kinds, such as mmcif",
+        "results_content_type": (
+            "RCSB structure content types (experimental, computational)"
+        ),
+        "search": "the RCSB Search API v2 query table",
         "headings": "heading entries",
         "linked_compounds": "a flag",
         "compounds": "the compounds table",
@@ -512,6 +524,44 @@ RECIPE_FIELDS: dict[str, dict[str, str]] = {
         "public": "the window",
         "query": "the query tables",
         "options": "adapter-specific options, as OPEN_FIELDS says",
+    },
+    "RecipeRcsbSearch": {
+        "return_type": "RCSB Search API v2 return granularity",
+        "filters": "structured RCSB Search API v2 attribute filters",
+        "similarity": "RCSB Search API v2 similarity search clauses",
+        "query": "inline raw RCSB Search API v2 JSON text",
+        "query_file": (
+            "the path of a raw RCSB Search API v2 JSON file in the recipe's"
+            " directory"
+        ),
+    },
+    "RecipeRcsbFilters": {
+        "experimental_methods": "allowed experimental determination methods",
+        "resolution_max": "maximum resolution in angstroms",
+        "resolution_min": "minimum resolution in angstroms",
+        "r_free_max": "maximum R-free value",
+        "polymer_types": "allowed polymer entity types",
+        "taxon_ids": "allowed NCBI taxonomy IDs",
+        "uniprot_ids": "allowed UniProt accessions",
+        "comp_ids": "required bound ligand chemical component IDs",
+        "has_binding_affinity": "whether curated binding affinity data is required",
+        "has_ligand": "whether at least one non-polymer ligand is required",
+        "oligomeric_state": "allowed biological assembly oligomeric states",
+        "sequence_length_min": "minimum polymer sequence length",
+        "sequence_length_max": "maximum polymer sequence length",
+        "plddt_min": "minimum global pLDDT score for CSMs",
+    },
+    "RecipeRcsbSimilarity": {
+        "kind": "similarity search kind (sequence, structure, chemical)",
+        "value": "target sequence, entry ID, or chemical descriptor",
+        "sequence_type": "polymer sequence type (protein, dna, rna)",
+        "evalue_cutoff": "sequence similarity E-value cutoff",
+        "identity_cutoff": "sequence identity cutoff",
+        "operator": "structure similarity match operator",
+        "match_type": "chemical similarity match type",
+        "descriptor_type": "chemical descriptor type (SMILES, InChI)",
+        "assembly_id": "biological assembly identifier for structure similarity",
+        "chain_id": "chain identifier (asym_id) for structure similarity",
     },
     "RecipeWindow": {"since": "a date", "before": "a date"},
     "RecipeSourceFilter": {
@@ -708,6 +758,9 @@ def test_no_recipe_field_names_a_host_or_a_url() -> None:
         "RecipeCompounds",
         "RecipeHeading",
         "RecipeQuery",
+        "RecipeRcsbFilters",
+        "RecipeRcsbSearch",
+        "RecipeRcsbSimilarity",
         "RecipeSelect",
         "RecipeSource",
         "RecipeSourceFilter",

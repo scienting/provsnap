@@ -33,9 +33,10 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, Discriminator, Field, InstanceOf, model_validator
 
 from provsnap._core import dates
-from provsnap._core.canonical import MAX_INTEGER, JsonValue
+from provsnap._core.canonical import MAX_INTEGER, JsonValue, canonical_json
 from provsnap._core.errors import InternalError, InvalidWindowError
 from provsnap._core.filters import SourceFilter
+from provsnap._core.ids import is_csm_id
 from provsnap._core.license_ids import is_reserved_license
 from provsnap._core.model import (
     TAG_MARK,
@@ -55,6 +56,7 @@ from provsnap._core.model import (
     at_most_max,
     rule_error,
     tag,
+    thaw_object,
 )
 from provsnap._core.queries import Query
 
@@ -73,11 +75,38 @@ AssayMissingReason = Literal["removed", "not_found", "excluded_source"]
 WindowRole = Literal["date.public"]
 """The date roles a selection window may test."""
 
-RcsbRecordSet = Literal["entries", "files", "ligands", "polymer_entities"]
+RcsbRecordSet = Literal[
+    "assemblies",
+    "binding_affinities",
+    "citations",
+    "entries",
+    "files",
+    "ligands",
+    "nonpolymer_instances",
+    "polymer_entities",
+    "polymer_instances",
+]
 """The record sets of `rcsb`."""
 
-RcsbFileKind = Literal["bcif", "mmcif"]
+RcsbFileKind = Literal[
+    "assembly_mmcif",
+    "bcif",
+    "ccd_cif",
+    "mmcif",
+    "sf_cif",
+    "validation_cif",
+    "validation_xml",
+]
 """The file kinds of `rcsb`."""
+
+RcsbReturnType = Literal["entry", "polymer_entity", "assembly", "non_polymer_entity"]
+"""The Search API v2 return granularities of `rcsb`."""
+
+RcsbContentType = Literal["computational", "experimental"]
+"""The structure content types of `rcsb`."""
+
+RcsbSimilarityKind = Literal["chemical", "sequence", "structure"]
+"""The Search API v2 similarity query kinds of `rcsb`."""
 
 PubchemRecordSet = Literal[
     "annotation_compound_links",
@@ -111,11 +140,38 @@ ASSAY_MISSING_REASONS = ("removed", "not_found", "excluded_source")
 WINDOW_ROLES = ("date.public",)
 """The values of `WindowRole`."""
 
-RCSB_RECORD_SETS = ("entries", "files", "ligands", "polymer_entities")
+RCSB_RECORD_SETS = (
+    "assemblies",
+    "binding_affinities",
+    "citations",
+    "entries",
+    "files",
+    "ligands",
+    "nonpolymer_instances",
+    "polymer_entities",
+    "polymer_instances",
+)
 """The values of `RcsbRecordSet`."""
 
-RCSB_FILE_KINDS = ("bcif", "mmcif")
+RCSB_FILE_KINDS = (
+    "assembly_mmcif",
+    "bcif",
+    "ccd_cif",
+    "mmcif",
+    "sf_cif",
+    "validation_cif",
+    "validation_xml",
+)
 """The values of `RcsbFileKind`."""
+
+RCSB_RETURN_TYPES = ("assembly", "entry", "non_polymer_entity", "polymer_entity")
+"""The values of `RcsbReturnType`."""
+
+RCSB_CONTENT_TYPES = ("computational", "experimental")
+"""The values of `RcsbContentType`."""
+
+RCSB_SIMILARITY_KINDS = ("chemical", "sequence", "structure")
+"""The values of `RcsbSimilarityKind`."""
 
 PUBCHEM_RECORD_SETS = (
     "annotation_compound_links",
@@ -154,8 +210,8 @@ BUILT_IN_SOURCES = ("chembl", "pubchem", "rcsb")
 RELEASE_PATTERN = "^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$"
 """A release identifier."""
 
-PDB_ID_PATTERN = "^pdb_[0-9a-z]{8}$"
-"""The canonical form of an `rcsb` selection ID."""
+PDB_ID_PATTERN = "^(pdb_[0-9a-z]{8}|(AF|MA)_[0-9A-Z_-]{4,64})$"
+"""The canonical form of an `rcsb` selection ID (experimental PDB or CSM)."""
 
 CID_PATTERN = "^[1-9][0-9]{0,15}$"
 """The canonical form of a `pubchem` compound ID, and of an assay ID."""
@@ -394,11 +450,54 @@ def _check_accounting(
 class RcsbOptions(Model):
     """The `options` of an `rcsb` selection.
 
+    All seven members are always present, with defaults written out.
+
     Attributes:
-        files: The file kinds, `bcif` or `mmcif`, sorted.
+        files: The file kinds, sorted.
+        return_type: Search API v2 return granularity (default `"entry"`).
+        results_content_type: Content types (default `("experimental",)`).
+        sources: Source filter on `provenance_source`.
+        filters: Normalized structured attribute filters, or `None`.
+        similarity: Normalized similarity query clauses, or `None`.
+        query: Canonical RFC 8785 JSON of a raw Search API v2 query, or `None`.
     """
 
     files: Annotated[Array[RcsbFileKind], ascending()]
+    return_type: RcsbReturnType
+    results_content_type: Annotated[NonEmptyArray[RcsbContentType], ascending()]
+    sources: SourceFilter
+    filters: Options | None
+    similarity: NonEmptyArray[Options] | None
+    query: NonEmptyText | None
+
+    @model_validator(mode="after")
+    def _the_options_agree(self) -> Self:
+        if self.filters is not None and not self.filters:
+            msg = "filters must not be empty when stated"
+            raise rule_error(msg)
+        if self.query is not None and (
+            self.filters is not None or self.similarity is not None
+        ):
+            msg = "query is mutually exclusive with filters and similarity"
+            raise rule_error(msg)
+        if self.similarity is not None:
+            keys: list[bytes] = []
+            for item in self.similarity:
+                kind = item.get("kind")
+                if kind not in RCSB_SIMILARITY_KINDS:
+                    msg = (
+                        "each similarity clause must have kind in"
+                        f" {', '.join(RCSB_SIMILARITY_KINDS)}"
+                    )
+                    raise rule_error(msg)
+                keys.append(canonical_json(thaw_object(item)))
+            if len(keys) != len(set(keys)) or keys != sorted(keys):
+                msg = (
+                    "similarity clauses must be strictly sorted by canonical JSON"
+                    " with no duplicates"
+                )
+                raise rule_error(msg)
+        return self
 
 
 class HeadingEntry(Model):
@@ -723,6 +822,15 @@ class RcsbSelect(Model):
         _check_accounting(self.ids, self.missing, self.window)
         if bool(self.options.files) != ("files" in self.record_sets):
             msg = "options.files is not empty exactly when files is requested"
+            raise rule_error(msg)
+        has_csm = any(is_csm_id(i) for i in (self.ids or ())) or any(
+            is_csm_id(entry.id) for entry in self.missing
+        )
+        if has_csm and "computational" not in self.options.results_content_type:
+            msg = (
+                "Computed Structure Model IDs require computational in"
+                " options.results_content_type"
+            )
             raise rule_error(msg)
         return self
 

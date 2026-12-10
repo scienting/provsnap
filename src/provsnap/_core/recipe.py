@@ -164,6 +164,8 @@ from provsnap._core.adapters import AdapterDeclarations, SelectionRule
 from provsnap._core.canonical import (
     MAX_INTEGER,
     JsonValue,
+    canonical_json,
+    check_float,
     check_string,
     decode_utf8,
     misuse,
@@ -185,10 +187,12 @@ from provsnap._core.ids import (
     Place,
     id_file_place,
     id_tokens,
+    is_csm_id,
     normalize_aids,
     normalize_declared_ids,
     normalize_ids,
 )
+from provsnap._core.json_text import payload_from_body, payload_text
 from provsnap._core.license_ids import is_license_id, is_reserved_license
 from provsnap._core.licensing import Registry, RegistryReference
 from provsnap._core.lock import NAME_PATTERN, VERSION_PATTERN
@@ -221,8 +225,11 @@ from provsnap._core.queries import (
 from provsnap._core.selection import (
     HEADING_TYPES,
     PUBCHEM_RECORD_SETS,
+    RCSB_CONTENT_TYPES,
     RCSB_FILE_KINDS,
     RCSB_RECORD_SETS,
+    RCSB_RETURN_TYPES,
+    RCSB_SIMILARITY_KINDS,
     RELEASE_PATTERN,
     Accounting,
     LabelRegistry,
@@ -280,6 +287,8 @@ SELECTION_PARTS = (
     "options",
     "queries",
     "record_sets",
+    "results_content_type",
+    "search",
     "sources",
     "window",
 )
@@ -296,7 +305,15 @@ assays, `chembl` on queries, and `rcsb` has none.
 """
 
 SELECTION_TAKES: Mapping[str, tuple[str, ...]] = {
-    "rcsb": ("files", "ids", "record_sets", "window"),
+    "rcsb": (
+        "files",
+        "ids",
+        "record_sets",
+        "results_content_type",
+        "search",
+        "sources",
+        "window",
+    ),
     "pubchem": (
         "all_headings",
         "assay_sources",
@@ -618,6 +635,89 @@ class RecipeAssays(Model):
     sources: RecipeSourceFilter | None = None
 
 
+class RecipeRcsbFilters(Model):
+    """Structured RCSB Search API v2 attribute filters (`search.filters`).
+
+    Attributes:
+        experimental_methods: Allowed experimental methods (e.g. `X-RAY DIFFRACTION`).
+        resolution_max: Maximum resolution in angstroms.
+        resolution_min: Minimum resolution in angstroms.
+        r_free_max: Maximum R-free value.
+        polymer_types: Allowed polymer entity types (e.g. `Protein`, `DNA`, `RNA`).
+        taxon_ids: Allowed NCBI taxonomy IDs.
+        uniprot_ids: Allowed UniProt accessions.
+        comp_ids: Required bound ligand chemical component IDs.
+        has_binding_affinity: Whether entries must carry curated binding affinity data.
+        has_ligand: Whether entries must carry at least one non-polymer ligand.
+        oligomeric_state: Allowed biological assembly oligomeric states.
+        sequence_length_min: Minimum polymer sequence length.
+        sequence_length_max: Maximum polymer sequence length.
+        plddt_min: Minimum global pLDDT score for Computed Structure Models.
+    """
+
+    experimental_methods: Array[str] | None = None
+    resolution_max: int | float | None = None
+    resolution_min: int | float | None = None
+    r_free_max: int | float | None = None
+    polymer_types: Array[str] | None = None
+    taxon_ids: Array[int] | None = None
+    uniprot_ids: Array[str] | None = None
+    comp_ids: Array[str] | None = None
+    has_binding_affinity: bool | None = None
+    has_ligand: bool | None = None
+    oligomeric_state: Array[str] | None = None
+    sequence_length_min: int | None = None
+    sequence_length_max: int | None = None
+    plddt_min: int | float | None = None
+
+
+class RecipeRcsbSimilarity(Model):
+    """One similarity clause in `[[source.select.search.similarity]]`.
+
+    Attributes:
+        kind: `sequence`, `structure`, or `chemical`.
+        value: Target sequence, PDB/CSM entry ID, or SMILES/InChI string.
+        sequence_type: `protein`, `dna`, or `rna` for sequence similarity.
+        evalue_cutoff: E-value cutoff for sequence similarity.
+        identity_cutoff: Sequence identity cutoff (`0` to `1`).
+        operator: Structure search operator (e.g. `strict_shape_match`).
+        match_type: Chemical search match type (e.g. `graph-relaxed`).
+        descriptor_type: Chemical descriptor type (`SMILES` or `InChI`).
+        assembly_id: Assembly ID for structure similarity.
+        chain_id: Chain (`asym_id`) for structure similarity.
+    """
+
+    kind: str
+    value: str
+    sequence_type: str | None = None
+    evalue_cutoff: int | float | None = None
+    identity_cutoff: int | float | None = None
+    operator: str | None = None
+    match_type: str | None = None
+    descriptor_type: str | None = None
+    assembly_id: str | None = None
+    chain_id: str | None = None
+
+
+class RecipeRcsbSearch(Model):
+    """The `[source.select.search]` table of an `rcsb` source.
+
+    Attributes:
+        return_type: Search granularity (`entry`, `polymer_entity`,
+            `assembly`, or `non_polymer_entity`).
+        filters: Structured attribute filters, or `None`.
+        similarity: Similarity search clauses, or `None`.
+        query: Inline raw Search API v2 JSON text, or `None`.
+        query_file: Path to a raw Search API v2 JSON file, or `None`.
+    """
+
+    return_type: str | None = None
+    filters: RecipeRcsbFilters | None = None
+    similarity: Array[RecipeRcsbSimilarity] | None = None
+    query: str | None = None
+    query_file: RecipePath | None = None
+
+
 class RecipeSelect(Model):
     """The `[source.select]` table of a source.
 
@@ -628,14 +728,16 @@ class RecipeSelect(Model):
         ids_file: The path of a file of ID tokens of `rcsb`, or `None`.
         record_sets: The record sets, or `None` for the default.
         files: The file kinds of `rcsb`, or `None`.
+        results_content_type: Structure content types of `rcsb`
+            (`experimental`, `computational`), or `None`.
+        search: Search API v2 query options of `rcsb`, or `None`.
         headings: The heading entries of whole headings of `pubchem`, or
             `None`.
         linked_compounds: Whether whole headings of `pubchem` also take the
             compounds that their annotations link, or `None` for the default.
         compounds: The named compounds of `pubchem`, or `None`.
         assays: The requested assays of `pubchem`, or `None`.
-        sources: A source filter for the selection as a whole, which no
-            built-in source takes, or `None`.
+        sources: A source filter for `rcsb` provenance sources, or `None`.
         public: The window on the public date, or `None`.
         query: The queries of `chembl`, or `None`.
         options: Free-form options for a plugin adapter that declares
@@ -646,6 +748,8 @@ class RecipeSelect(Model):
     ids_file: RecipePath | None = None
     record_sets: Array[str] | None = None
     files: Array[str] | None = None
+    results_content_type: Array[str] | None = None
+    search: RecipeRcsbSearch | None = None
     headings: Array[RecipeHeadingItem] | None = None
     linked_compounds: bool | None = None
     compounds: RecipeCompounds | None = None
@@ -893,8 +997,221 @@ def _record_sets(
     return set(stated)
 
 
+def _canonical_decimal(value: float, name: str) -> str:
+    if isinstance(value, bool):
+        msg = f"{name} must be a finite number, not a boolean"
+        raise InvalidSelectionError(msg)
+    return canonical_json(check_float(float(value))).decode("ascii")
+
+
+def _rcsb_non_negative_int(value: int, name: str) -> int:
+    if isinstance(value, bool) or value < 0 or value > MAX_INTEGER:
+        msg = f"{name} must be an integer from 0 to {MAX_INTEGER}"
+        raise InvalidSelectionError(msg)
+    return value
+
+
+def _rcsb_string_list(values: Sequence[str], name: str) -> list[str]:
+    if not values:
+        msg = f"an empty list of {name} is not the same as none stated"
+        raise InvalidSelectionError(msg)
+    for item in values:
+        if check_string(item) == "":
+            msg = f"an element of {name} is not the empty string"
+            raise InvalidSelectionError(msg)
+    return sorted(set(values))
+
+
+def _rcsb_filter_strings(filters: RecipeRcsbFilters, out: dict[str, JsonValue]) -> None:
+    for field_name in (
+        "experimental_methods",
+        "polymer_types",
+        "uniprot_ids",
+        "comp_ids",
+        "oligomeric_state",
+    ):
+        raw = getattr(filters, field_name)
+        if raw is not None:
+            out[field_name] = list(_rcsb_string_list(raw, field_name))
+
+
+def _rcsb_filter_scalars(filters: RecipeRcsbFilters, out: dict[str, JsonValue]) -> None:
+    for field_name in ("resolution_max", "resolution_min", "r_free_max", "plddt_min"):
+        raw_num = getattr(filters, field_name)
+        if raw_num is not None:
+            out[field_name] = _canonical_decimal(raw_num, field_name)
+    for field_name in ("sequence_length_min", "sequence_length_max"):
+        raw_int = getattr(filters, field_name)
+        if raw_int is not None:
+            out[field_name] = _rcsb_non_negative_int(raw_int, field_name)
+    for field_name in ("has_binding_affinity", "has_ligand"):
+        raw_bool = getattr(filters, field_name)
+        if raw_bool is not None:
+            out[field_name] = raw_bool
+
+
+def _rcsb_filters(filters: RecipeRcsbFilters) -> dict[str, JsonValue]:
+    out: dict[str, JsonValue] = {}
+    _rcsb_filter_strings(filters, out)
+    if filters.taxon_ids is not None:
+        if not filters.taxon_ids:
+            msg = "an empty list of taxon_ids is not the same as none stated"
+            raise InvalidSelectionError(msg)
+        taxon_values: list[JsonValue] = [
+            *sorted({_rcsb_non_negative_int(t, "taxon_ids") for t in filters.taxon_ids})
+        ]
+        out["taxon_ids"] = taxon_values
+    _rcsb_filter_scalars(filters, out)
+    if not out:
+        msg = "rcsb search.filters must state at least one filter"
+        raise InvalidSelectionError(msg)
+    return out
+
+
+def _rcsb_similarity(
+    clauses: Sequence[RecipeRcsbSimilarity],
+) -> list[dict[str, JsonValue]]:
+    if not clauses:
+        msg = "rcsb search.similarity must not be empty"
+        raise InvalidSelectionError(msg)
+    normalized: dict[bytes, dict[str, JsonValue]] = {}
+    for clause in clauses:
+        if clause.kind not in RCSB_SIMILARITY_KINDS:
+            msg = (
+                f"{clause.kind!r} is not a similarity kind of rcsb:"
+                f" {', '.join(RCSB_SIMILARITY_KINDS)}"
+            )
+            raise InvalidSelectionError(msg)
+        if check_string(clause.value) == "":
+            msg = "rcsb similarity value must not be empty"
+            raise InvalidSelectionError(msg)
+        item: dict[str, JsonValue] = {"kind": clause.kind, "value": clause.value}
+        for str_field in (
+            "sequence_type",
+            "operator",
+            "match_type",
+            "descriptor_type",
+            "assembly_id",
+            "chain_id",
+        ):
+            val = getattr(clause, str_field)
+            if val is not None:
+                if check_string(val) == "":
+                    msg = f"rcsb similarity {str_field} must not be empty"
+                    raise InvalidSelectionError(msg)
+                item[str_field] = val
+        for num_field in ("evalue_cutoff", "identity_cutoff"):
+            num = getattr(clause, num_field)
+            if num is not None:
+                item[num_field] = _canonical_decimal(num, num_field)
+        normalized[canonical_json(item)] = item
+    return [normalized[key] for key in sorted(normalized)]
+
+
+def _rcsb_raw_query(
+    search: RecipeRcsbSearch, files_map: Mapping[str, bytes]
+) -> str | None:
+    if search.query is not None and search.query_file is not None:
+        msg = "rcsb search gives query or query_file, not both"
+        raise InvalidSelectionError(msg)
+    if search.query is not None:
+        raw_text = check_string(search.query)
+        if raw_text == "":
+            msg = "rcsb search.query must not be empty"
+            raise InvalidSelectionError(msg)
+        canonical = payload_text(raw_text)
+        if not canonical.startswith("{"):
+            msg = "rcsb search.query must be a JSON object"
+            raise InvalidSelectionError(msg)
+        return canonical
+    if search.query_file is not None:
+        canonical = payload_from_body(_file(files_map, search.query_file))
+        if not canonical.startswith("{"):
+            msg = "rcsb search.query_file must contain a JSON object"
+            raise InvalidSelectionError(msg)
+        return canonical
+    return None
+
+
+def _rcsb_search_options(
+    search: RecipeRcsbSearch, files_map: Mapping[str, bytes]
+) -> dict[str, JsonValue]:
+    raw_query = _rcsb_raw_query(search, files_map)
+    if (
+        search.return_type is None
+        and search.filters is None
+        and search.similarity is None
+        and raw_query is None
+    ):
+        msg = (
+            "rcsb search must state at least one of return_type, filters,"
+            " similarity, query, or query_file"
+        )
+        raise InvalidSelectionError(msg)
+    if raw_query is not None and (
+        search.filters is not None or search.similarity is not None
+    ):
+        msg = (
+            "rcsb search query/query_file is mutually exclusive with filters"
+            " and similarity"
+        )
+        raise InvalidSelectionError(msg)
+    out: dict[str, JsonValue] = {
+        "return_type": "entry",
+        "filters": None,
+        "similarity": None,
+        "query": raw_query,
+    }
+    if search.return_type is not None:
+        if search.return_type not in RCSB_RETURN_TYPES:
+            msg = (
+                f"{search.return_type!r} is not a return_type of rcsb:"
+                f" {', '.join(RCSB_RETURN_TYPES)}"
+            )
+            raise InvalidSelectionError(msg)
+        out["return_type"] = search.return_type
+    if search.filters is not None:
+        out["filters"] = _rcsb_filters(search.filters)
+    if search.similarity is not None:
+        out["similarity"] = list(_rcsb_similarity(search.similarity))
+    return out
+
+
+def _rcsb_content_types(
+    results_content_type: Sequence[str] | None, ids: Sequence[str] | None
+) -> list[str]:
+    content_types = ["experimental"]
+    if results_content_type is not None:
+        if not results_content_type:
+            msg = "results_content_type must not be empty when stated"
+            raise InvalidSelectionError(msg)
+        for item in results_content_type:
+            if item not in RCSB_CONTENT_TYPES:
+                msg = (
+                    f"{item!r} is not a content type of rcsb:"
+                    f" {', '.join(RCSB_CONTENT_TYPES)}"
+                )
+                raise InvalidSelectionError(msg)
+        content_types = sorted(set(results_content_type))
+    if any(is_csm_id(i) for i in (ids or ())) and "computational" not in content_types:
+        msg = (
+            "Computed Structure Model IDs require computational in"
+            " results_content_type"
+        )
+        raise InvalidSelectionError(msg)
+    return content_types
+
+
+def _rcsb_source_name(name: str) -> str:
+    if check_string(name) == "":
+        msg = "an rcsb provenance source name must not be empty"
+        raise InvalidSelectionError(msg)
+    return name
+
+
 def rcsb_selection(
-    record_sets: Sequence[str] | None, files: Sequence[str] | None
+    record_sets: Sequence[str] | None,
+    files: Sequence[str] | None,
 ) -> tuple[list[str], dict[str, JsonValue]]:
     """Normalize the record sets and file kinds of `rcsb`.
 
@@ -908,28 +1225,48 @@ def rcsb_selection(
         files: The stated file kinds, or `None`.
 
     Returns:
-        The record sets, sorted, and the `options` object, `{"files":
-        [...]}`, with its kinds deduplicated and sorted, and empty when
-        `files` is not selected.
+        The record sets, sorted, and the normalized `options` object.
 
     Raises:
-        InvalidSelectionError: If a record set or a file kind is not one the
-            source has, the list of record sets is empty, or file kinds are
-            stated without selecting `files`.
+        InvalidSelectionError: If any part breaks an `rcsb` selection rule.
     """
-    kinds = sorted(set(files or ()))
+    return _rcsb_selection_full(
+        RecipeSelect(record_sets=None if record_sets is None else tuple(record_sets),
+                     files=None if files is None else tuple(files)),
+        {},
+        None,
+    )
+
+
+def _rcsb_selection_full(
+    select: RecipeSelect,
+    files_map: Mapping[str, bytes],
+    ids: Sequence[str] | None,
+) -> tuple[list[str], dict[str, JsonValue]]:
+    kinds = sorted(set(select.files or ()))
     for kind in kinds:
         if kind not in RCSB_FILE_KINDS:
             msg = f"{kind!r} is not a file kind of rcsb: {', '.join(RCSB_FILE_KINDS)}"
             raise InvalidSelectionError(msg)
     default = [*RCSB_DEFAULT_RECORD_SETS, *(["files"] if kinds else [])]
-    chosen = _record_sets(record_sets, default, RCSB_RECORD_SETS)
+    chosen = _record_sets(select.record_sets, default, RCSB_RECORD_SETS)
     if kinds and "files" not in chosen:
         msg = "file kinds are stated, but the record set files is not selected"
         raise InvalidSelectionError(msg)
     if "files" in chosen and not kinds:
         kinds = [RCSB_DEFAULT_FILE_KIND]
-    options: dict[str, JsonValue] = {"files": list(kinds)}
+    content_types = _rcsb_content_types(select.results_content_type, ids)
+    options: dict[str, JsonValue] = {
+        "files": list(kinds),
+        "return_type": "entry",
+        "results_content_type": list(content_types),
+        "sources": _source_filter(select.sources, _rcsb_source_name),
+        "filters": None,
+        "similarity": None,
+        "query": None,
+    }
+    if select.search is not None:
+        options.update(_rcsb_search_options(select.search, files_map))
     return sorted(chosen), options
 
 
@@ -1437,6 +1774,8 @@ PART_KEYS: Mapping[str, tuple[str, ...]] = {
     "options": ("options",),
     "queries": ("query",),
     "record_sets": ("record_sets",),
+    "results_content_type": ("results_content_type",),
+    "search": ("search",),
     "sources": ("sources",),
     "window": ("public",),
 }
@@ -1553,6 +1892,8 @@ def stated_parts(select: RecipeSelect) -> list[str]:
         "options": select.options is not None,
         "queries": select.query is not None,
         "record_sets": select.record_sets is not None,
+        "results_content_type": select.results_content_type is not None,
+        "search": select.search is not None,
         "sources": select.sources is not None,
         "window": select.public is not None,
     }
@@ -1886,6 +2227,8 @@ def recipe_files(recipe: Recipe) -> tuple[str, ...]:
         for query in select.query or ():
             if query.sql_file is not None:
                 paths.add(query.sql_file)
+        if select.search is not None and select.search.query_file is not None:
+            paths.add(select.search.query_file)
     return tuple(sorted(paths))
 
 
@@ -1974,7 +2317,7 @@ def _normalize_source(
         )
     elif source.id == "rcsb":
         ids = _id_list(select.ids, select.ids_file, files, _rcsb_ids, f"{key}.ids")
-        record_sets, options = rcsb_selection(select.record_sets, select.files)
+        record_sets, options = _rcsb_selection_full(select, files, ids)
     else:
         src_ids = None if listed is None else listed.chembl_src_ids
         record_sets, options = _chembl_selection(select.query or (), files, src_ids)

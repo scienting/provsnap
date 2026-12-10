@@ -315,7 +315,7 @@ def _as_opt_list(value: object, where: str) -> list[object]:
 def _parse_pdb_id(value: object, where: str) -> str:
     token = _as_str(value, where)
     try:
-        return canonical_pdb_id(token, where)
+        return canonical_pdb_id(token, where, allow_legacy=True)
     except DataError:
         msg = f"{where} is not a valid PDB ID"
         raise InvalidRecordValueError(msg) from None

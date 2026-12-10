@@ -36,6 +36,7 @@ from typing import Protocol
 from provsnap._core.canonical import (
     MAX_INTEGER,
     ascii_lowercase,
+    ascii_uppercase,
     decode_utf8,
     misuse,
 )
@@ -50,6 +51,7 @@ from provsnap._core.model import PRINTABLE_PATTERN
 
 _PDB_ID_FOUR = re.compile(r"[0-9][0-9A-Za-z]{3}", re.ASCII)
 _PDB_ID_EXTENDED = re.compile(r"[Pp][Dd][Bb]_[0-9A-Za-z]{8}", re.ASCII)
+_CSM_ID = re.compile(r"([Aa][Ff]|[Mm][Aa])_[0-9A-Za-z_-]{4,64}", re.ASCII)
 _CID = re.compile(r"0*[1-9][0-9]*", re.ASCII)
 _ID_SEPARATOR = re.compile(r"[ \t\n\r\f\v]+", re.ASCII)
 _LOCK_ID = re.compile(PRINTABLE_PATTERN, re.ASCII)
@@ -81,34 +83,67 @@ def at_index(index: int) -> str:
     return f"{DEFAULT_PLACE} at index {index}"
 
 
-def canonical_pdb_id(token: str, place: str = DEFAULT_PLACE) -> str:
+def is_csm_id(canonical_id: str) -> bool:
+    """Return whether a canonical `rcsb` ID names a Computed Structure Model.
+
+    Args:
+        canonical_id: Canonical `rcsb` identifier.
+
+    Returns:
+        `True` for `AF_*` and `MA_*` identifiers, `False` for experimental
+        `pdb_*` identifiers.
+    """
+    return canonical_id.startswith(("AF_", "MA_"))
+
+
+def canonical_pdb_id(
+    token: str, place: str = DEFAULT_PLACE, *, allow_legacy: bool = False
+) -> str:
     """Return the canonical form of an `rcsb` ID token.
 
-    A four-character ID, a digit followed by three of `0-9A-Za-z`, becomes
-    `pdb_0000` and the token in ASCII lowercase. An extended ID, `pdb_`
-    in any case and eight of `0-9A-Za-z`, becomes the token in ASCII
-    lowercase. The token is matched whole: nothing is trimmed.
+    Recipes strictly require an extended PDB ID (`pdb_` in any case followed by
+    eight of `0-9A-Za-z`, canonicalized to ASCII lowercase) or a Computed
+    Structure Model ID (`AF_` or `MA_` in any case followed by 4 to 64 of
+    `0-9A-Za-z_-`, canonicalized to ASCII uppercase). Legacy four-character PDB
+    codes are rejected unless `allow_legacy=True` (used solely when normalizing
+    upstream RCSB API responses during wwPDB's transition). The token is
+    matched whole: nothing is trimmed.
 
     Args:
         token: The ID token.
         place: Where the token stands, which a message names in place of the
             token.
+        allow_legacy: Whether to accept legacy four-character PDB codes and
+            expand them to `pdb_0000<lowercase>` (for upstream responses only).
 
     Returns:
-        The extended PDB ID, such as `pdb_00006oav`.
+        The canonical `rcsb` ID, such as `pdb_00006oav` or `AF_AFP00533F1`.
 
     Raises:
-        InvalidSelectionIdError: If the token is neither form.
+        InvalidSelectionIdError: If the token matches none of the allowed forms.
 
     Examples:
-        >>> canonical_pdb_id("6OAV")
+        >>> canonical_pdb_id("PDB_00006OAV")
         'pdb_00006oav'
+        >>> canonical_pdb_id("af_afp00533f1")
+        'AF_AFP00533F1'
     """
-    if _PDB_ID_FOUR.fullmatch(token) is not None:
-        return "pdb_0000" + ascii_lowercase(token)
     if _PDB_ID_EXTENDED.fullmatch(token) is not None:
         return ascii_lowercase(token)
-    msg = f"{place} is not a PDB ID: four characters, or pdb_ and eight"
+    if _CSM_ID.fullmatch(token) is not None:
+        return ascii_uppercase(token)
+    if _PDB_ID_FOUR.fullmatch(token) is not None:
+        if allow_legacy:
+            return "pdb_0000" + ascii_lowercase(token)
+        msg = (
+            f"{place} uses a legacy 4-character PDB code; use the 12-character"
+            " extended PDB ID form (pdb_0000xxxx)"
+        )
+        raise InvalidSelectionIdError(msg)
+    msg = (
+        f"{place} is not an RCSB ID: extended PDB ID (pdb_ and eight"
+        " characters) or Computed Structure Model ID (AF_/MA_)"
+    )
     raise InvalidSelectionIdError(msg)
 
 

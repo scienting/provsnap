@@ -318,7 +318,7 @@ id = "rcsb"
 as_of = 2026-12-02
 
 [source.select]
-ids = ["1BNA", "1HHB"]
+ids = ["pdb_00001bna", "pdb_00001hhb"]
 record_sets = ["entries", "polymer_entities", "files"]
 files = ["mmcif", "bcif"]
 """
