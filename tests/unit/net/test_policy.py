@@ -27,6 +27,7 @@ from provsnap._net.policy import (
     POLICIES,
     PUBCHEM,
     RCSB_API,
+    RCSB_FILES,
     WWPDB_FILES,
     WWPDB_VERSIONED,
     DefaultPolicy,
@@ -170,6 +171,7 @@ def test_the_shipped_table_holds_the_decided_groups_only() -> None:
     assert POLICIES.groups == (
         PUBCHEM,
         RCSB_API,
+        RCSB_FILES,
         WWPDB_VERSIONED,
         WWPDB_FILES,
         HUGGINGFACE_HUB,
@@ -236,6 +238,7 @@ def test_huggingface_hub_hosts_share_one_group() -> None:
         (UrlOrigin("search.rcsb.org"), RCSB_API),
         (UrlOrigin("data.rcsb.org"), RCSB_API),
         (UrlOrigin("models.rcsb.org"), RCSB_API),
+        (UrlOrigin("files.rcsb.org"), RCSB_FILES),
         (UrlOrigin("files-versioned.wwpdb.org"), WWPDB_VERSIONED),
         (UrlOrigin("files.wwpdb.org"), WWPDB_FILES),
         (UrlOrigin("huggingface.co"), HUGGINGFACE_HUB),
@@ -259,7 +262,7 @@ def test_a_listed_origin_belongs_to_its_group(
 @pytest.mark.parametrize(
     ("origin", "name"),
     [
-        (UrlOrigin("files.rcsb.org"), "files.rcsb.org_443"),
+        (UrlOrigin("cdn.example.org"), "cdn.example.org_443"),
         (UrlOrigin("pubchem.ncbi.nlm.nih.gov", 8443), "pubchem.ncbi.nlm.nih.gov_8443"),
         (UrlOrigin("rcsb.org"), "rcsb.org_443"),
     ],

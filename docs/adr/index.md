@@ -115,3 +115,4 @@ Each record ends with its open questions, and a question that deserves significa
 | [0104](0104-pubchem-bioassay-metadata-and-analysis-parquet.md) | Modular PubChem BioAssay Metadata, Bulk Catalog Parsers, Analysis-Ready Parquet Derivations, and Current Limitations | Sources and Storage | Accepted |
 | [0105](0105-snapshot-inspection-lineage-and-transformation-audit.md) | CLI Snapshot Inspection, Lineage Tracing, Transformation Audits, and Flow Diagrams | Architecture | Accepted |
 | [0106](0106-rcsb-search-queries-csm-and-record-sets.md) | RCSB Search API Queries, Multi-Granularity Scoping, Computed Structure Models, and Opt-in Record Sets | Sources and Storage | Accepted |
+| [0107](0107-modular-rcsb-v2-schemas-search-and-files.md) | Modular RCSB Adapter v2, Enriched Structural Schemas, Search API v2 Compilation, and Multi-Kind Files | Sources and Storage | Accepted |
