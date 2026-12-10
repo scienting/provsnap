@@ -108,7 +108,7 @@ We would emit denormalized complex and ML tables directly from `RcsbAdapter.norm
 ## Related Decisions
 
 - [ADR 0019](0019-unicode-without-normalization.md): pure core ASCII determinism.
-- [ADR 0027](0027-derivations-and-derived-locks.md): deterministic derived snapshots.
+- [ADR 0027](0027-derivation-records.md): deterministic derived snapshots.
 - [ADR 0030](0030-license-engine.md): conservative license tagging and export gating.
 - [ADR 0104](0104-pubchem-bioassay-metadata-and-analysis-parquet.md): PubChem analysis-ready Parquet derivations.
 - [ADR 0106](0106-rcsb-search-queries-csm-and-record-sets.md): `lock-v1` RCSB extensions.

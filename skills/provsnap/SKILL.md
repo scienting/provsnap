@@ -93,7 +93,7 @@ id = "rcsb"
 as_of = 2026-01-15
 
 [source.select]
-ids = ["1TUP", "4HHB"]
+ids = ["pdb_00001tup", "pdb_00004hhb"]
 record_sets = ["entries", "polymer_entities", "files"]
 files = ["mmcif"]
 ```
@@ -114,7 +114,6 @@ ids = ["2244", "3672"]
 
 [[source.select.compounds.headings]]
 heading = "Solubility"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
 ```
 
 ### EMBL-EBI ChEMBL (`chembl`)
