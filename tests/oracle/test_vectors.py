@@ -1164,8 +1164,8 @@ def test_the_vector_file_is_complete() -> None:
     """All 920 vectors are present and checked, and they exercise every error code."""
     vectors = FILE["vectors"]
     rejected = [v for v in vectors if v.get("rejected")]
-    assert len(vectors) == len(VECTORS) == FILE["count"] == 920
-    assert len(rejected) == FILE["rejected_count"] == 524
+    assert len(vectors) == len(VECTORS) == FILE["count"] == 921
+    assert len(rejected) == FILE["rejected_count"] == 525
     assert (
         sum(1 for v in vectors if v.get("hand_check")) == FILE["hand_check_count"] == 23
     )

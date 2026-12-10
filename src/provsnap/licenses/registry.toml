@@ -102,17 +102,32 @@ columns = []
 [record_sets."fixture.notes"]
 columns = []
 
+[record_sets."rcsb.assemblies"]
+columns = ["provenance_source"]
+
+[record_sets."rcsb.binding_affinities"]
+columns = ["provenance_source"]
+
+[record_sets."rcsb.citations"]
+columns = ["provenance_source"]
+
 [record_sets."rcsb.entries"]
-columns = []
+columns = ["provenance_source"]
 
 [record_sets."rcsb.files"]
-columns = []
+columns = ["provenance_source"]
 
 [record_sets."rcsb.ligands"]
-columns = []
+columns = ["provenance_source"]
+
+[record_sets."rcsb.nonpolymer_instances"]
+columns = ["provenance_source"]
 
 [record_sets."rcsb.polymer_entities"]
-columns = []
+columns = ["provenance_source"]
+
+[record_sets."rcsb.polymer_instances"]
+columns = ["provenance_source"]
 
 [record_sets."pubchem.compounds"]
 columns = []
@@ -162,38 +177,138 @@ license = "CC0-1.0"
 statement_url = "https://github.com/scienting/provsnap/blob/main/src/provsnap/sources/fixture/data/README.md"
 checked_on = 2026-12-07
 
-# The RCSB PDB's usage policy states that the PDB archive's files are
-# "available under the CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
-# and that data from its APIs are under the same license. That wording, and the
-# day the policy was read, are the ones that ADR 0030 records.
+# The RCSB PDB's usage policy states that the experimental PDB archive's files
+# are "available under the CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+# and that data from its APIs are under the same license (ADR 0030).
+# Computed Structure Models (CSMs) from AlphaFold DB are licensed under CC-BY-4.0
+# per the AlphaFold DB FAQ; mixed CSM repositories (such as ModelArchive) remain
+# unlisted and conservatively tag as LicenseRef-provsnap-unverified (ADR 0107).
 
-[rules."rcsb.entries.cc0"]
+[rules."rcsb.assemblies.pdb"]
+record_set = "rcsb.assemblies"
+match = { provenance_source = "PDB" }
+license = "CC0-1.0"
+statement_url = "https://www.rcsb.org/pages/usage-policy"
+checked_on = 2026-12-09
+
+[rules."rcsb.assemblies.alphafolddb"]
+record_set = "rcsb.assemblies"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
+
+[rules."rcsb.binding_affinities.pdb"]
+record_set = "rcsb.binding_affinities"
+match = { provenance_source = "PDB" }
+license = "CC0-1.0"
+statement_url = "https://www.rcsb.org/pages/usage-policy"
+checked_on = 2026-12-09
+
+[rules."rcsb.binding_affinities.alphafolddb"]
+record_set = "rcsb.binding_affinities"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
+
+[rules."rcsb.citations.pdb"]
+record_set = "rcsb.citations"
+match = { provenance_source = "PDB" }
+license = "CC0-1.0"
+statement_url = "https://www.rcsb.org/pages/usage-policy"
+checked_on = 2026-12-09
+
+[rules."rcsb.citations.alphafolddb"]
+record_set = "rcsb.citations"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
+
+[rules."rcsb.entries.pdb"]
 record_set = "rcsb.entries"
-match = {}
+match = { provenance_source = "PDB" }
 license = "CC0-1.0"
 statement_url = "https://www.rcsb.org/pages/usage-policy"
-checked_on = 2026-11-28
+checked_on = 2026-12-09
 
-[rules."rcsb.files.cc0"]
+[rules."rcsb.entries.alphafolddb"]
+record_set = "rcsb.entries"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
+
+[rules."rcsb.files.pdb"]
 record_set = "rcsb.files"
-match = {}
+match = { provenance_source = "PDB" }
 license = "CC0-1.0"
 statement_url = "https://www.rcsb.org/pages/usage-policy"
-checked_on = 2026-11-28
+checked_on = 2026-12-09
 
-[rules."rcsb.ligands.cc0"]
+[rules."rcsb.files.alphafolddb"]
+record_set = "rcsb.files"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
+
+[rules."rcsb.ligands.pdb"]
 record_set = "rcsb.ligands"
-match = {}
+match = { provenance_source = "PDB" }
 license = "CC0-1.0"
 statement_url = "https://www.rcsb.org/pages/usage-policy"
-checked_on = 2026-11-28
+checked_on = 2026-12-09
 
-[rules."rcsb.polymer_entities.cc0"]
-record_set = "rcsb.polymer_entities"
-match = {}
+[rules."rcsb.ligands.alphafolddb"]
+record_set = "rcsb.ligands"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
+
+[rules."rcsb.nonpolymer_instances.pdb"]
+record_set = "rcsb.nonpolymer_instances"
+match = { provenance_source = "PDB" }
 license = "CC0-1.0"
 statement_url = "https://www.rcsb.org/pages/usage-policy"
-checked_on = 2026-11-28
+checked_on = 2026-12-09
+
+[rules."rcsb.nonpolymer_instances.alphafolddb"]
+record_set = "rcsb.nonpolymer_instances"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
+
+[rules."rcsb.polymer_entities.pdb"]
+record_set = "rcsb.polymer_entities"
+match = { provenance_source = "PDB" }
+license = "CC0-1.0"
+statement_url = "https://www.rcsb.org/pages/usage-policy"
+checked_on = 2026-12-09
+
+[rules."rcsb.polymer_entities.alphafolddb"]
+record_set = "rcsb.polymer_entities"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
+
+[rules."rcsb.polymer_instances.pdb"]
+record_set = "rcsb.polymer_instances"
+match = { provenance_source = "PDB" }
+license = "CC0-1.0"
+statement_url = "https://www.rcsb.org/pages/usage-policy"
+checked_on = 2026-12-09
+
+[rules."rcsb.polymer_instances.alphafolddb"]
+record_set = "rcsb.polymer_instances"
+match = { provenance_source = "AlphaFoldDB" }
+license = "CC-BY-4.0"
+statement_url = "https://alphafold.ebi.ac.uk/faq"
+checked_on = 2026-12-09
 
 # PubChem compound structures and computed descriptors are produced by NCBI
 # (National Library of Medicine, US federal government) and placed in the

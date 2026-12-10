@@ -688,6 +688,33 @@ ADR 0093). A user may set up to that limit, 50 a second, and no more.
 `models.rcsb.org` serves BinaryCIF files with no `Range` or `ETag`, so it is
 a file host that never resumes."""
 
+RCSB_FILES = GroupPolicy(
+    name="rcsb-files",
+    hosts=(
+        Host(
+            host="files.rcsb.org",
+            kind=HostKind.FILE,
+            resume=ResumeRule.STRONG_ETAG,
+        ),
+    ),
+    rate=5.0,
+    connections=4,
+    statements=(
+        Statement(
+            quote=(
+                "RCSB PDB HTTPS download service for assemblies, structure"
+                " factors, validation reports, and Chemical Component"
+                " Dictionary files"
+            ),
+            url="https://www.rcsb.org/docs/programmatic-access/file-download-services",
+            read=date(2026, 12, 9),
+        ),
+    ),
+)
+"""The RCSB PDB file download host (`files.rcsb.org`), serving biological
+assemblies, structure factors, validation reports, and CCD definitions with
+strong ETags (ADR 0107)."""
+
 WWPDB_VERSIONED = GroupPolicy(
     name="wwpdb-versioned",
     hosts=(
@@ -859,6 +886,7 @@ POLICIES = PolicyTable(
     groups=(
         PUBCHEM,
         RCSB_API,
+        RCSB_FILES,
         WWPDB_VERSIONED,
         WWPDB_FILES,
         HUGGINGFACE_HUB,

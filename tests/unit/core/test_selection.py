@@ -53,7 +53,15 @@ BASES: dict[str, dict[str, Any]] = {
                 "closed": True,
                 "excluded": {"imprecise": 0, "undated": 1},
             },
-            "options": {"files": ["mmcif"]},
+            "options": {
+                "files": ["mmcif"],
+                "return_type": "entry",
+                "results_content_type": ["experimental"],
+                "sources": {"exclude": None, "include": None},
+                "filters": None,
+                "similarity": None,
+                "query": None,
+            },
         },
     },
     "pubchem": {
@@ -342,25 +350,37 @@ def test_with_no_id_list_missing_holds_discovered_ids() -> None:
         (
             "rcsb",
             [(("select", "ids"), ["pdb_00001abc", "1ABC"])],
-            "select.ids[1]: String should match pattern '^pdb_[0-9a-z]{8}$'",
+            (
+                "select.ids[1]: String should match pattern"
+                " '^(pdb_[0-9a-z]{8}|(AF|MA)_[0-9A-Z_-]{4,64})$'"
+            ),
         ),
         (
             "rcsb",
             [(("select", "missing", 0, "id"), "PDB_00002DEF")],
-            ("select.missing[0].id: String should match pattern '^pdb_[0-9a-z]{8}$'"),
+            (
+                "select.missing[0].id: String should match pattern"
+                " '^(pdb_[0-9a-z]{8}|(AF|MA)_[0-9A-Z_-]{4,64})$'"
+            ),
         ),
         (
             "rcsb",
             [(("select", "record_sets"), ["chains", "entries"])],
             (
-                "select.record_sets[0]: Input should be 'entries', 'files',"
-                " 'ligands' or 'polymer_entities'"
+                "select.record_sets[0]: Input should be 'assemblies',"
+                " 'binding_affinities', 'citations', 'entries', 'files',"
+                " 'ligands', 'nonpolymer_instances', 'polymer_entities' or"
+                " 'polymer_instances'"
             ),
         ),
         (
             "rcsb",
             [(("select", "options", "files"), ["pdb"])],
-            "select.options.files[0]: Input should be 'bcif' or 'mmcif'",
+            (
+                "select.options.files[0]: Input should be 'assembly_mmcif',"
+                " 'bcif', 'ccd_cif', 'mmcif', 'sf_cif', 'validation_cif' or"
+                " 'validation_xml'"
+            ),
         ),
         (
             "rcsb",
@@ -382,8 +402,72 @@ def test_with_no_id_list_missing_holds_discovered_ids() -> None:
         ),
         (
             "rcsb",
-            [(("select", "options"), {"files": ["mmcif"], "kinds": []})],
+            [
+                (
+                    ("select", "options"),
+                    {
+                        "files": ["mmcif"],
+                        "return_type": "entry",
+                        "results_content_type": ["experimental"],
+                        "sources": {"exclude": None, "include": None},
+                        "filters": None,
+                        "similarity": None,
+                        "query": None,
+                        "kinds": [],
+                    },
+                )
+            ],
             "select.options.kinds: Extra inputs are not permitted",
+        ),
+        (
+            "rcsb",
+            [(("select", "ids"), ["AF_AFP00533F1", "pdb_00002def"])],
+            (
+                "select: Computed Structure Model IDs require computational in"
+                " options.results_content_type"
+            ),
+        ),
+        (
+            "rcsb",
+            [(("select", "options", "filters"), {})],
+            "select.options: filters must not be empty when stated",
+        ),
+        (
+            "rcsb",
+            [
+                (("select", "options", "filters"), {"has_ligand": True}),
+                (("select", "options", "query"), '{"type":"terminal"}'),
+            ],
+            "select.options: query is mutually exclusive with filters and similarity",
+        ),
+        (
+            "rcsb",
+            [
+                (
+                    ("select", "options", "similarity"),
+                    [{"kind": "bogus", "value": "MKT"}],
+                )
+            ],
+            (
+                "select.options: each similarity clause must have kind in"
+                " chemical, sequence, structure"
+            ),
+        ),
+        (
+            "rcsb",
+            [
+                (
+                    ("select", "options", "similarity"),
+                    [
+                        {"kind": "sequence", "value": "MKT"},
+                        {"kind": "chemical", "value": "CCO"},
+                    ],
+                )
+            ],
+            (
+                "select.options: similarity clauses must be strictly sorted by"
+                " canonical JSON with no duplicates"
+            ),
         ),
         (
             "pubchem",

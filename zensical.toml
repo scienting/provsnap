@@ -12,6 +12,7 @@ nav = [
   { "Guides" = [
     "guides/hpc-and-benchmarks.md",
     "guides/pubchem-annotations.md",
+    "guides/rcsb-structures.md",
   ] },
   { "API Reference" = "api.md" },
   { "Lock-File Specification" = [
@@ -116,6 +117,9 @@ nav = [
       "adr/0102-pubchem-descriptors-pointers-and-prefetch.md",
       "adr/0103-pubchem-json-unpacking-annotation-parsers.md",
       "adr/0104-pubchem-bioassay-metadata-and-analysis-parquet.md",
+      "adr/0106-rcsb-search-queries-csm-and-record-sets.md",
+      "adr/0107-modular-rcsb-v2-schemas-search-and-files.md",
+      "adr/0108-rcsb-analysis-parquet-derivations-and-guide.md",
     ] },
     { "Toolchain" = [
       "adr/0039-toolchain-pixi-hatchling-ruff.md",

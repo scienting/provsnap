@@ -826,14 +826,17 @@ def test_display_names_and_dsns_name_one_source() -> None:
     assert pubchem_sources(None, None) == NO_FILTER
 
 
-def test_an_rcsb_selection_takes_no_source_filter() -> None:
-    """No field of an entry names who contributed it."""
+def test_an_rcsb_selection_accepts_a_source_filter() -> None:
+    """An rcsb selection normalizes a provenance source filter."""
     recipe = parse_recipe(
         'name = "r"\nversion = "1"\n[[source]]\nid = "rcsb"\n'
-        '[source.select]\nsources = { exclude = ["x"] }'
+        '[source.select]\nsources = { exclude = ["ModelArchive"] }'
     )
-    with raises_exactly(InvalidSelectionError, "a rcsb selection takes no sources"):
-        normalize_recipe(recipe, {})
+    (src,) = normalize_recipe(recipe, {}).sources
+    assert thaw_object(src.options)["sources"] == {
+        "exclude": ["ModelArchive"],
+        "include": None,
+    }
 
 
 SRC_IDS = ("0", "1", "37", "38", "9")

@@ -334,7 +334,7 @@ def test_a_source_whose_declarations_have_no_rule_is_unknown() -> None:
 def test_a_built_in_source_keeps_its_own_rules() -> None:
     """A rule handed in for `rcsb` changes nothing of its normalization."""
     text = 'name = "r"\nversion = "1"\n[[source]]\nid = "rcsb"\nas_of = 2026-01-01\n'
-    recipe = parse_recipe(text + '[source.select]\nids = ["6OAV"]\n')
+    recipe = parse_recipe(text + '[source.select]\nids = ["PDB_00006OAV"]\n')
     plain = normalize_recipe(recipe, {})
     ruled = dataclasses.replace(DEMO, id="rcsb")
     handed = normalize_recipe(recipe, {}, declared={"rcsb": ruled})

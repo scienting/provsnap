@@ -105,7 +105,7 @@ columns = [
 """
 
 FILES = {
-    "pdb_ids.txt": b"6OAV\r\n1hhb  PDB_00004HHB\n",
+    "pdb_ids.txt": b"PDB_00006OAV\r\npdb_00001hhb  PDB_00004HHB\n",
     "queries/egfr_activities.sql": b"SELECT activity_id, year FROM activities\n",
 }
 
@@ -578,6 +578,18 @@ def test_an_as_of_is_a_date_string() -> None:
         resolve_pin("2026-02-30", None, RELEASES)
 
 
+def _default_rcsb_options(kinds: list[str]) -> dict[str, object]:
+    return {
+        "files": kinds,
+        "return_type": "entry",
+        "results_content_type": ["experimental"],
+        "sources": {"exclude": None, "include": None},
+        "filters": None,
+        "similarity": None,
+        "query": None,
+    }
+
+
 @pytest.mark.parametrize(
     ("record_sets", "files", "chosen", "kinds"),
     [
@@ -601,20 +613,35 @@ def test_an_rcsb_selection_writes_out_its_defaults(
     kinds: list[str],
 ) -> None:
     """Three default record sets, and `files` when kinds are stated; `mmcif`."""
-    assert rcsb_selection(record_sets, files) == (chosen, {"files": kinds})
+    assert rcsb_selection(record_sets, files) == (chosen, _default_rcsb_options(kinds))
 
 
 @pytest.mark.parametrize(
     ("record_sets", "files", "message"),
     [
-        (None, ["pdb"], "'pdb' is not a file kind of rcsb: bcif, mmcif"),
-        (None, ["MMCIF"], "'MMCIF' is not a file kind of rcsb: bcif, mmcif"),
+        (
+            None,
+            ["pdb"],
+            (
+                "'pdb' is not a file kind of rcsb: assembly_mmcif, bcif, ccd_cif,"
+                " mmcif, sf_cif, validation_cif, validation_xml"
+            ),
+        ),
+        (
+            None,
+            ["MMCIF"],
+            (
+                "'MMCIF' is not a file kind of rcsb: assembly_mmcif, bcif, ccd_cif,"
+                " mmcif, sf_cif, validation_cif, validation_xml"
+            ),
+        ),
         (
             ["entries", "chains"],
             None,
             (
-                "'chains' is not a record set of this source: entries, files, ligands,"
-                " polymer_entities"
+                "'chains' is not a record set of this source: assemblies,"
+                " binding_affinities, citations, entries, files, ligands,"
+                " nonpolymer_instances, polymer_entities, polymer_instances"
             ),
         ),
         ([], None, "a stated list of record sets is not empty"),
@@ -915,7 +942,7 @@ def test_a_recipe_without_a_select_table_takes_every_default() -> None:
     assert source.ids is None
     assert source.window is None
     assert source.record_sets == ("entries", "ligands", "polymer_entities")
-    assert thaw_object(source.options) == {"files": []}
+    assert thaw_object(source.options) == _default_rcsb_options([])
 
 
 @pytest.mark.parametrize(
@@ -1023,8 +1050,9 @@ def test_a_window_with_one_bound() -> None:
             '[[source]]\nid = "rcsb"\n[source.select]\nids = ["6OA"]',
             InvalidSelectionIdError,
             (
-                "source[0].select.ids[0] is not a PDB ID: four characters, or pdb_"
-                " and eight"
+                "source[0].select.ids[0] is not an RCSB ID: extended PDB ID"
+                " (pdb_ and eight characters) or Computed Structure Model ID"
+                " (AF_/MA_)"
             ),
         ),
         (
@@ -1104,7 +1132,7 @@ def _normalized(window: Bounds | None) -> NormalizedSource:
         ids=("pdb_00001abc", "pdb_00002def"),
         record_sets=("entries",),
         window=window,
-        options=freeze_object({"files": []}),
+        options=freeze_object(_default_rcsb_options([])),
     )
 
 
@@ -1128,7 +1156,7 @@ def test_a_select_object_with_a_window() -> None:
             "closed": True,
             "excluded": {"imprecise": 0, "undated": 1},
         },
-        "options": {"files": []},
+        "options": _default_rcsb_options([]),
     }
 
 
@@ -1284,7 +1312,7 @@ def test_an_empty_list_of_file_kinds_or_headings_is_none_stated(
     source: str, member: str
 ) -> None:
     """Such a list states nothing, so it is no part that the source does not take."""
-    stated = 'ids = ["1abc"]' if source == "rcsb" else 'headings = ["LogP"]'
+    stated = 'ids = ["pdb_00001abc"]' if source == "rcsb" else 'headings = ["LogP"]'
     recipe = _source(
         f'[[source]]\nid = "{source}"\n[source.select]\n{stated}\n{member} = []'
     )
@@ -1374,11 +1402,21 @@ def test_the_table_of_parts_is_that_of_the_specification() -> None:
         "options",
         "queries",
         "record_sets",
+        "results_content_type",
+        "search",
         "sources",
         "window",
     )
     assert SELECTION_TAKES == {
-        "rcsb": ("files", "ids", "record_sets", "window"),
+        "rcsb": (
+            "files",
+            "ids",
+            "record_sets",
+            "results_content_type",
+            "search",
+            "sources",
+            "window",
+        ),
         "pubchem": (
             "all_headings",
             "assay_sources",
@@ -1444,7 +1482,14 @@ def test_a_selection_of_every_part_its_source_takes_holds(source_id: str) -> Non
                 " assays.ids_file"
             ),
         ),
-        ("rcsb", ["sources", "ids"], "a rcsb selection takes no sources"),
+        (
+            "pubchem",
+            ["sources", "ids"],
+            (
+                "a pubchem selection takes no sources; a source filter goes on"
+                " a heading entry or in the assays table"
+            ),
+        ),
         (
             "chembl",
             ["queries", "sources"],
@@ -1586,3 +1631,111 @@ def test_a_query_text_is_unicode_text() -> None:
         query_text("\ud800", None)
     with raises_exactly(InvalidUnicodeError, "the text starts with a byte-order mark"):
         query_text(None, b"\xef\xbb\xbfSELECT 1")
+
+
+def test_rcsb_search_filters_similarity_csm_and_sources_normalize() -> None:
+    """RCSB filters, similarity, CSM opt-in, and sources normalize canonically."""
+    recipe = _source(
+        """
+[[source]]
+id = "rcsb"
+as_of = 2026-12-09
+
+[source.select]
+ids = ["af_afp00533f1", "PDB_00004HHB"]
+record_sets = ["entries", "assemblies", "binding_affinities", "files"]
+files = ["validation_cif", "mmcif", "assembly_mmcif"]
+results_content_type = ["experimental", "computational"]
+sources = { include = ["AlphaFoldDB", "PDB"] }
+
+[source.select.search]
+return_type = "polymer_entity"
+
+[source.select.search.filters]
+experimental_methods = ["X-RAY DIFFRACTION"]
+resolution_max = 2.50
+taxon_ids = [9606, 9606]
+has_binding_affinity = true
+
+[[source.select.search.similarity]]
+kind = "sequence"
+value = "MKTIIALSYIFCLVFADYKDDDDK"
+sequence_type = "protein"
+evalue_cutoff = 1e-5
+identity_cutoff = 0.90
+
+[[source.select.search.similarity]]
+kind = "chemical"
+value = "CCO"
+descriptor_type = "SMILES"
+match_type = "graph-relaxed"
+"""
+    )
+    (source,) = normalize_recipe(recipe, {}).sources
+    assert source.ids == ("AF_AFP00533F1", "pdb_00004hhb")
+    assert source.record_sets == (
+        "assemblies",
+        "binding_affinities",
+        "entries",
+        "files",
+    )
+    assert thaw_object(source.options) == {
+        "files": ["assembly_mmcif", "mmcif", "validation_cif"],
+        "return_type": "polymer_entity",
+        "results_content_type": ["computational", "experimental"],
+        "sources": {"exclude": None, "include": ["AlphaFoldDB", "PDB"]},
+        "filters": {
+            "experimental_methods": ["X-RAY DIFFRACTION"],
+            "has_binding_affinity": True,
+            "resolution_max": "2.5",
+            "taxon_ids": [9606],
+        },
+        "similarity": [
+            {
+                "descriptor_type": "SMILES",
+                "kind": "chemical",
+                "match_type": "graph-relaxed",
+                "value": "CCO",
+            },
+            {
+                "evalue_cutoff": "0.00001",
+                "identity_cutoff": "0.9",
+                "kind": "sequence",
+                "sequence_type": "protein",
+                "value": "MKTIIALSYIFCLVFADYKDDDDK",
+            },
+        ],
+        "query": None,
+    }
+
+
+def test_rcsb_search_raw_query_and_query_file_canonicalize() -> None:
+    """Raw Search API v2 JSON from query or query_file canonicalizes with RFC 8785."""
+    inline = _source(
+        '[[source]]\nid = "rcsb"\n[source.select.search]\n'
+        'query = \'{"b": 1.0, "a": "x"}\'\n'
+    )
+    (src_inline,) = normalize_recipe(inline, {}).sources
+    assert thaw_object(src_inline.options)["query"] == '{"a":"x","b":1}'
+
+    from_file = _source(
+        '[[source]]\nid = "rcsb"\n[source.select.search]\n'
+        'query_file = "queries/rcsb.json"\n'
+    )
+    assert recipe_files(from_file) == ("queries/rcsb.json",)
+    (src_file,) = normalize_recipe(
+        from_file, {"queries/rcsb.json": b'{"b": 1.0, "a": "x"}\n'}
+    ).sources
+    assert thaw_object(src_file.options)["query"] == '{"a":"x","b":1}'
+
+
+def test_rcsb_csm_ids_require_computational_opt_in() -> None:
+    """CSM IDs are rejected unless computational is in results_content_type."""
+    recipe = _source(
+        '[[source]]\nid = "rcsb"\n[source.select]\nids = ["AF_AFP00533F1"]\n'
+    )
+    with raises_exactly(
+        InvalidSelectionError,
+        "Computed Structure Model IDs require computational in results_content_type",
+    ):
+        normalize_recipe(recipe, {})

@@ -98,6 +98,11 @@ _TEMP_BITS: Final = 64
 _RCSB_FILE_EXTENSIONS: Final[Mapping[str, str]] = {
     "mmcif": "cif.gz",
     "bcif": "bcif.gz",
+    "assembly_mmcif": "cif.gz",
+    "sf_cif": "sf.cif.gz",
+    "validation_cif": "validation.cif.gz",
+    "validation_xml": "validation.xml.gz",
+    "ccd_cif": "ccd.cif",
 }
 
 
@@ -535,13 +540,20 @@ async def _materialize_rcsb_files(
     names = set(exported_table.schema.names)
     if not names >= {"pdb_id", "file_kind", "raw_sha256"}:
         return []
+    has_qualifier = "file_qualifier" in names
     added: list[str] = []
     for row in exported_table.to_pylist():
         pdb_id = str(row["pdb_id"])
         file_kind = str(row["file_kind"])
         raw_sha256 = str(row["raw_sha256"])
+        qualifier = row["file_qualifier"] if has_qualifier else None
         ext = _RCSB_FILE_EXTENSIONS.get(file_kind, file_kind)
-        rel = f"files/{pdb_id}.{ext}"
+        if file_kind == "ccd_cif" and isinstance(qualifier, str) and qualifier:
+            rel = f"files/ccd/{qualifier}.cif"
+        elif file_kind == "assembly_mmcif" and isinstance(qualifier, str) and qualifier:
+            rel = f"files/{pdb_id}-assembly{qualifier}.{ext}"
+        else:
+            rel = f"files/{pdb_id}.{ext}"
         payloads[rel] = await _read_verified_blob_bytes(store, raw_sha256)
         added.append(rel)
     return added

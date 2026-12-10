@@ -369,7 +369,8 @@ def derive(  # noqa: PLR0913 - CLI options map directly to derivation parameters
                 "Built-in transform: license_filter, date_window,"
                 " pubchem_parse_annotations, pubchem_merge_compounds,"
                 " chembl_pubchem_dedup, pubchem_compound_annotations,"
-                " or pubchem_bioaffinity_table."
+                " pubchem_bioaffinity_table, rcsb_complex_table,"
+                " rcsb_protein_ml_table, or rcsb_pubchem_join."
             ),
             show_default=False,
         ),
@@ -1041,6 +1042,9 @@ _NO_OPTION_DERIVE_TRANSFORMS: Final[Mapping[str, DeriveTransform]] = {
     "pubchem_parse_annotations": "pubchem_parse_annotations",
     "pubchem_merge_compounds": "pubchem_merge_compounds",
     "pubchem_compound_annotations": "pubchem_compound_annotations",
+    "rcsb_complex_table": "rcsb_complex_table",
+    "rcsb_protein_ml_table": "rcsb_protein_ml_table",
+    "rcsb_pubchem_join": "rcsb_pubchem_join",
 }
 _CHEMBL_AID_DERIVE_TRANSFORMS: Final[Mapping[str, DeriveTransform]] = {
     "chembl_pubchem_dedup": "chembl_pubchem_dedup",
@@ -1100,7 +1104,8 @@ def _derive_params(  # noqa: PLR0913 - CLI transform option validation
         f"unknown derivation transform {transform!r}; expected 'license_filter',"
         " 'date_window', 'pubchem_parse_annotations', 'pubchem_merge_compounds',"
         " 'chembl_pubchem_dedup', 'pubchem_compound_annotations',"
-        " or 'pubchem_bioaffinity_table'"
+        " 'pubchem_bioaffinity_table', 'rcsb_complex_table',"
+        " 'rcsb_protein_ml_table', or 'rcsb_pubchem_join'"
     )
     raise UsageError(msg)
 

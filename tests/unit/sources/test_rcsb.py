@@ -40,16 +40,23 @@ from provsnap.sources.rcsb import RcsbAdapter
 from provsnap.sources.rcsb.adapter import (
     BCIF_HOST,
     DATA_HOST,
+    FILES_HOST,
     GRAPHQL_URL,
     HOLDINGS_PROBE_URL,
     SEARCH_HOST,
     SEARCH_URL,
     VERSIONED_HOST,
+    assembly_cif_url,
     bcif_url,
+    ccd_cif_url,
+    csm_cif_url,
     graphql_body,
     holdings_status_url,
     plan_graphql_body,
     search_query_body,
+    sf_cif_url,
+    validation_cif_url,
+    validation_xml_url,
     versioned_cif_url,
     weekly_releases,
 )
@@ -161,7 +168,7 @@ def test_strict_readers_reject_schema_drift_with_upstream_origin() -> None:
     # Bad result_type
     with pytest.raises(InvalidRecordValueError) as bad_type:
         read_search_page(
-            b'{"query_id":"a","result_type":"polymer_entity","total_count":0}'
+            b'{"query_id":"a","result_type":"unknown_type","total_count":0}'
         )
     assert bad_type.value.origin is Origin.UPSTREAM
 
@@ -191,7 +198,7 @@ def test_read_graphql_entries_handles_dna_with_null_optionals() -> None:
     assert len(entry.polymer_entities) == 1
     poly = entry.polymer_entities[0]
     assert poly.sequence == "CGCGAATTCGCG"
-    assert poly.chain_ids == ("A", "B")
+    assert poly.auth_asym_ids == ("A", "B")
     assert poly.taxon_ids is None
     assert poly.uniprot_accessions == ()
 
@@ -318,7 +325,7 @@ id = "rcsb"
 as_of = 2026-12-02
 
 [source.select]
-ids = ["1BNA", "1HHB"]
+ids = ["pdb_00001bna", "pdb_00001hhb"]
 record_sets = ["entries", "polymer_entities", "files"]
 files = ["mmcif", "bcif"]
 """
@@ -356,7 +363,13 @@ files = ["mmcif", "bcif"]
                 200,
                 _sample_holdings("1HHB", "REMOVED"),
             ),
-            (GRAPHQL_URL, graphql_body(("pdb_00001bna",))): (
+            (
+                GRAPHQL_URL,
+                graphql_body(
+                    ("pdb_00001bna",),
+                    record_sets=("entries", "files", "polymer_entities"),
+                ),
+            ): (
                 200,
                 json.dumps({"data": {"entries": [_sample_entry_full()]}}).encode(
                     "utf-8"
@@ -373,7 +386,7 @@ files = ["mmcif", "bcif"]
     }
     settings = read_settings(environ)
     origins = []
-    for host in (SEARCH_HOST, DATA_HOST, VERSIONED_HOST, BCIF_HOST):
+    for host in (SEARCH_HOST, DATA_HOST, VERSIONED_HOST, BCIF_HOST, FILES_HOST):
         origin = origin_from_text(host)
         assert origin is not None
         origins.append(origin)
@@ -435,3 +448,246 @@ files = ["mmcif", "bcif"]
             if lic.name == "rcsb.entries"
         ),
     ).startswith("sha256:")
+
+
+def test_v2_file_url_helpers_and_search_query_compilation() -> None:
+    """All 7 file URLs handle extended PDB IDs, 5-char CCDs, and CSMs cleanly."""
+    assert (
+        assembly_cif_url("pdb_00004hhb", "1")
+        == "https://files.rcsb.org/download/4HHB-assembly1.cif.gz"
+    )
+    assert (
+        assembly_cif_url("pdb_0001abcd", "2")
+        == "https://files.rcsb.org/download/pdb_0001abcd-assembly2.cif.gz"
+    )
+    assert sf_cif_url("pdb_00004hhb") == "https://files.rcsb.org/download/4HHB-sf.cif.gz"
+    assert validation_cif_url("pdb_00004hhb") == (
+        "https://files.rcsb.org/pub/pdb/validation_reports/"
+        "hh/4hhb/4hhb_validation.cif.gz"
+    )
+    assert validation_xml_url("pdb_0001abcd") == (
+        "https://files.rcsb.org/pub/pdb/validation_reports/"
+        "bc/pdb_0001abcd/pdb_0001abcd_validation.xml.gz"
+    )
+    assert (
+        ccd_cif_url("A1B2C") == "https://files.rcsb.org/ligands/download/A1B2C.cif"
+    )
+    assert (
+        csm_cif_url("AF_AFP00533F1")
+        == "https://models.rcsb.org/AF_AFP00533F1.cif.gz"
+    )
+
+    body = json.loads(
+        search_query_body(
+            since=None,
+            before=None,
+            cutoff="2026-12-02",
+            start=0,
+            return_type="polymer_entity",
+            results_content_type=("computational", "experimental"),
+            filters={
+                "experimental_methods": ("X-RAY DIFFRACTION",),
+                "resolution_max": "2.0",
+                "sequence_length_min": 50,
+                "has_binding_affinity": True,
+                "has_ligand": True,
+            },
+            similarity=(
+                {
+                    "kind": "sequence",
+                    "value": "MKTAYIAK",
+                    "evalue_cutoff": "0.001",
+                    "identity_cutoff": "0.5",
+                },
+                {
+                    "kind": "structure",
+                    "value": "pdb_00004hhb",
+                    "assembly_id": "1",
+                    "chain_id": "A",
+                },
+                {"kind": "chemical", "value": "CCO", "descriptor_type": "SMILES"},
+            ),
+        )
+    )
+    assert body["return_type"] == "polymer_entity"
+    assert body["request_options"]["results_content_type"] == [
+        "computational",
+        "experimental",
+    ]
+    nodes = body["query"]["nodes"]
+    assert (
+        nodes[0]["parameters"]["attribute"]
+        == "rcsb_accession_info.initial_release_date"
+    )
+    services = [n["service"] for n in nodes]
+    assert "sequence" in services
+    assert "structure" in services
+    assert "chemical" in services
+
+    raw_body = json.loads(
+        search_query_body(
+            since=None,
+            before=None,
+            cutoff="2026-12-02",
+            start=0,
+            raw_query='{"query":{"type":"terminal","service":"full_text","parameters":{"value":"kinase"}}}',
+        )
+    )
+    assert len(raw_body["query"]["nodes"]) == 2
+    assert raw_body["query"]["nodes"][1]["service"] == "full_text"
+
+
+def test_shipped_registry_tags_all_nine_rcsb_record_sets_by_provenance() -> None:
+    """PDB -> CC0-1.0, AlphaFoldDB -> CC-BY-4.0, ModelArchive -> unverified."""
+    from provsnap._core.licensing import (  # noqa: PLC0415
+        UNVERIFIED,
+        assign_license,
+        read_registry,
+    )
+
+    registry_path = (
+        Path(__file__).resolve().parents[3]
+        / "src"
+        / "provsnap"
+        / "licenses"
+        / "registry.toml"
+    )
+    registry, _ = read_registry(registry_path.read_bytes())
+    for rs_name in RcsbAdapter.record_sets:
+        assert (
+            assign_license(registry, rs_name, [{"provenance_source": "PDB"}]).license
+            == "CC0-1.0"
+        )
+        assert (
+            assign_license(
+                registry, rs_name, [{"provenance_source": "AlphaFoldDB"}]
+            ).license
+            == "CC-BY-4.0"
+        )
+        assert (
+            assign_license(
+                registry, rs_name, [{"provenance_source": "ModelArchive"}]
+            ).license
+            == UNVERIFIED
+        )
+
+
+@pytest.mark.anyio
+async def test_v2_search_scoping_csm_sources_and_conditional_files() -> None:
+    """Search return_type scopes entities/assemblies; CSMs skip validation/sf_cif."""
+    recipe = """\
+name = "rcsb-v2-scoping"
+version = "1"
+
+[[source]]
+id = "rcsb"
+as_of = 2026-12-02
+
+[source.select]
+record_sets = [
+    "entries",
+    "polymer_entities",
+    "assemblies",
+    "binding_affinities",
+    "nonpolymer_instances",
+    "polymer_instances",
+    "citations",
+    "files",
+]
+files = ["mmcif", "assembly_mmcif", "sf_cif", "validation_cif", "ccd_cif"]
+results_content_type = ["computational", "experimental"]
+
+[source.select.sources]
+exclude = ["ModelArchive"]
+
+[source.select.search]
+return_type = "polymer_entity"
+
+[source.select.search.filters]
+resolution_max = 2.5
+"""
+    source = Scenario.source_from_recipe(RcsbAdapter, recipe)
+    search_body = search_query_body(
+        since=None,
+        before=None,
+        cutoff="2026-12-02",
+        start=0,
+        return_type="polymer_entity",
+        results_content_type=("computational", "experimental"),
+        filters={"resolution_max": "2.5"},
+    )
+    cands = ("AF_AFP00533F1", "MA_MABAK0001", "pdb_00004hhb")
+    plan_entries = [
+        {
+            "rcsb_id": "4HHB",
+            "rcsb_accession_info": {
+                "initial_release_date": "1984-07-17T00:00:00Z",
+                "major_revision": 4,
+                "minor_revision": 3,
+            },
+            "exptl": [{"method": "X-RAY DIFFRACTION"}],
+            "assemblies": [
+                {"rcsb_assembly_container_identifiers": {"assembly_id": "1"}}
+            ],
+            "nonpolymer_entities": [
+                {
+                    "rcsb_nonpolymer_entity_container_identifiers": {
+                        "nonpolymer_comp_id": "HEM"
+                    }
+                }
+            ],
+        },
+        {
+            "rcsb_id": "AF_AFP00533F1",
+            "rcsb_accession_info": {
+                "initial_release_date": "2022-06-01T00:00:00Z",
+                "major_revision": 1,
+                "minor_revision": 0,
+            },
+            "rcsb_comp_model_provenance": {"source_db": "AlphaFoldDB"},
+        },
+        {
+            "rcsb_id": "MA_MABAK0001",
+            "rcsb_accession_info": {
+                "initial_release_date": "2022-06-01T00:00:00Z",
+                "major_revision": 1,
+                "minor_revision": 0,
+            },
+            "rcsb_comp_model_provenance": {"source_db": "ModelArchive"},
+        },
+    ]
+    answers: dict[str | tuple[str, bytes], bytes] = {
+        HOLDINGS_PROBE_URL: _sample_holdings(),
+        (SEARCH_URL, search_body): json.dumps(
+            {
+                "query_id": "q-v2",
+                "result_type": "polymer_entity",
+                "total_count": 3,
+                "result_set": ["4HHB_1", "AF_AFP00533F1_1", "MA_MABAK0001_1"],
+            }
+        ).encode("utf-8"),
+        (GRAPHQL_URL, plan_graphql_body(cands)): json.dumps(
+            {"data": {"entries": plan_entries}}
+        ).encode("utf-8"),
+    }
+    adapter = RcsbAdapter()
+    scenario = Scenario(
+        source=source,
+        releases=weekly_releases(UPDATE_ID),
+        answers=answers,
+    )
+    ctx = FakeContext(hosts=adapter.hosts, answers=scenario.answers)
+    plan = await adapter.plan(ctx, source, scenario.pin)
+
+    # ModelArchive excluded by sources filter; only AF_AFP00533F1 and 4HHB planned.
+    urls = [r.url for r in plan.requests]
+    assert GRAPHQL_URL in urls
+    assert versioned_cif_url("pdb_00004hhb", 4, 3) in urls
+    assert csm_cif_url("AF_AFP00533F1") in urls
+    assert assembly_cif_url("pdb_00004hhb", "1") in urls
+    assert sf_cif_url("pdb_00004hhb") in urls
+    assert validation_cif_url("pdb_00004hhb") in urls
+    assert ccd_cif_url("HEM") in urls
+    # CSM must NOT request validation, sf_cif, or assembly_mmcif
+    assert not any("AF_AFP00533F1" in u and "files.rcsb.org" in u for u in urls)
+    assert not any("MA_MABAK0001" in u for u in urls)

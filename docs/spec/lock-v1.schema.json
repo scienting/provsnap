@@ -820,7 +820,7 @@
       "description": "One `rcsb` ID that is not selected.\n\nAttributes:\n    id: The extended PDB ID.\n    reason: Why it is not selected.",
       "properties": {
         "id": {
-          "pattern": "^pdb_[0-9a-z]{8}$",
+          "pattern": "^(pdb_[0-9a-z]{8}|(AF|MA)_[0-9A-Z_-]{4,64})$",
           "title": "Id",
           "type": "string"
         },
@@ -1158,22 +1158,96 @@
     },
     "RcsbOptions": {
       "additionalProperties": false,
-      "description": "The `options` of an `rcsb` selection.\n\nAttributes:\n    files: The file kinds, `bcif` or `mmcif`, sorted.",
+      "description": "The `options` of an `rcsb` selection.\n\nAll seven members are always present, with defaults written out.\n\nAttributes:\n    files: The file kinds, sorted.\n    return_type: Search API v2 return granularity (default `\"entry\"`).\n    results_content_type: Content types (default `(\"experimental\",)`).\n    sources: Source filter on `provenance_source`.\n    filters: Normalized structured attribute filters, or `None`.\n    similarity: Normalized similarity query clauses, or `None`.\n    query: Canonical RFC 8785 JSON of a raw Search API v2 query, or `None`.",
       "properties": {
         "files": {
           "items": {
             "enum": [
+              "assembly_mmcif",
               "bcif",
-              "mmcif"
+              "ccd_cif",
+              "mmcif",
+              "sf_cif",
+              "validation_cif",
+              "validation_xml"
             ],
             "type": "string"
           },
           "title": "Files",
           "type": "array"
+        },
+        "filters": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filters"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Query"
+        },
+        "results_content_type": {
+          "items": {
+            "enum": [
+              "computational",
+              "experimental"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Results Content Type",
+          "type": "array"
+        },
+        "return_type": {
+          "enum": [
+            "entry",
+            "polymer_entity",
+            "assembly",
+            "non_polymer_entity"
+          ],
+          "title": "Return Type",
+          "type": "string"
+        },
+        "similarity": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "object"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Similarity"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceFilter"
         }
       },
       "required": [
-        "files"
+        "files",
+        "return_type",
+        "results_content_type",
+        "sources",
+        "filters",
+        "similarity",
+        "query"
       ],
       "title": "RcsbOptions",
       "type": "object"
@@ -1186,7 +1260,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "^pdb_[0-9a-z]{8}$",
+                "pattern": "^(pdb_[0-9a-z]{8}|(AF|MA)_[0-9A-Z_-]{4,64})$",
                 "type": "string"
               },
               "minItems": 1,
@@ -1211,10 +1285,15 @@
         "record_sets": {
           "items": {
             "enum": [
+              "assemblies",
+              "binding_affinities",
+              "citations",
               "entries",
               "files",
               "ligands",
-              "polymer_entities"
+              "nonpolymer_instances",
+              "polymer_entities",
+              "polymer_instances"
             ],
             "type": "string"
           },

@@ -1,0 +1,27 @@
+name = "rcsb-sbdd-complexes"
+version = "1"
+
+[[source]]
+id = "rcsb"
+as_of = 2026-12-02
+
+[source.select]
+record_sets = [
+    "entries",
+    "polymer_entities",
+    "ligands",
+    "binding_affinities",
+    "nonpolymer_instances",
+    "files",
+]
+files = ["mmcif", "assembly_mmcif", "ccd_cif"]
+
+[source.select.search]
+return_type = "entry"
+
+[source.select.search.filters]
+experimental_methods = ["X-RAY DIFFRACTION"]
+resolution_max = 2.0
+r_free_max = 0.25
+has_binding_affinity = true
+has_ligand = true

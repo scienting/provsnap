@@ -60,6 +60,7 @@ SHOWN = 40
 # Letter case is folded by an explicit ASCII table, never by the Unicode
 # database, whose case mappings change between Python versions.
 _ASCII_LOWERCASE = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
+_ASCII_UPPERCASE = str.maketrans(string.ascii_lowercase, string.ascii_uppercase)
 _BYTE_ORDER_MARK = b"\xef\xbb\xbf"
 _DIGEST_SIZE = 32
 _DIGEST_STRING = re.compile(r"sha256:[0-9a-f]{64}", re.ASCII)
@@ -199,6 +200,24 @@ def ascii_lowercase(text: str) -> str:
         True
     """
     return text.translate(_ASCII_LOWERCASE)
+
+
+def ascii_uppercase(text: str) -> str:
+    """Map the ASCII letters `a` to `z` onto `A` to `Z`.
+
+    No other character changes, so no Unicode table is read.
+
+    Args:
+        text: Any string.
+
+    Returns:
+        The string in ASCII uppercase.
+
+    Examples:
+        >>> ascii_uppercase("af_afp00533f1")
+        'AF_AFP00533F1'
+    """
+    return text.translate(_ASCII_UPPERCASE)
 
 
 def decode_utf8(data: bytes) -> str:

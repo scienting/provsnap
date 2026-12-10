@@ -9,6 +9,8 @@ Every `.toml` recipe here is parsed and normalized automatically in `tests/unit/
 | `offline-pubchem/` | `pubchem` | Zero-network real public-domain PubChem bundle (`raw.lock` and `raw.bundle.zip`) for compounds, label-filtered annotations, and NIH/NCATS BioAssays. |
 | `walkthrough_offline.py` | `fixture` | Complete Python API walkthrough (`lock` -> `verify` -> `licenses` -> `read_table` -> `derive` -> `diff` -> `bundle` -> `sync` -> `export`). |
 | `pdb-kinase.toml` | `rcsb` | Pin RCSB PDB entries, polymer entities, and `mmcif` coordinate files as of a fixed calendar date, then materialize `.cif.gz` files for `PyMOL`. |
+| `rcsb-sbdd-complexes.toml` | `rcsb` | Discover high-resolution X-ray protein-ligand complexes with binding affinities via RCSB Search API v2, lock validation metrics and `assembly_mmcif`/`ccd_cif` files, and derive `derived.rcsb_complexes`. |
+| `rcsb-protein-ml.toml` | `rcsb` | Combine experimental PDB chains and AlphaFold DB Computed Structure Models (excluding `ModelArchive`), pin `bcif` coordinates, and derive `derived.rcsb_protein_ml`. |
 | `pubchem-solubility.toml` | `pubchem` | Pin PubChem compounds plus HSDB `LogP` and `Solubility` annotations, then parse units and merge duplicates with `provsnap derive`. |
 | `pubchem-admet.toml` | `pubchem` | Pin PubChem 24-descriptor compounds plus license-label-filtered (`CC0-1.0`, US public domain, `CC-BY-4.0`) ADMET, physicochemical, and toxicity annotations. |
 | `pubchem-sbdd-tox.toml` | `pubchem` | Pin PubChem clinical phase, black-box warning, DrugCentral, ATC code, and LTKB liver-injury annotations for an SBDD compound panel. |
@@ -67,9 +69,12 @@ provsnap export pubchem-bioaffinity.lock ./bioaffinity-parquet --paper-kit
 
 See [`offline-pubchem/README.md`](offline-pubchem/README.md) for details on the included compounds, label-filtered headings, and NIH/NCATS assays.
 
-## 2. RCSB PDB Structures for PyMOL
+## 2. RCSB PDB Structures, SBDD Complexes, and Protein ML
 
-Set your contact address once per shell session before calling public biomedical APIs:
+All `rcsb` recipes use 12-character extended PDB IDs (such as `pdb_00001tup` and `pdb_00004hhb`) or Computed Structure Model IDs (`AF_*`, `MA_*`), and download mmCIF or BinaryCIF coordinates exclusively.
+Set your contact address once per shell session before calling public biomedical APIs.
+
+### Experimental Coordinates for PyMOL or ChimeraX
 
 ```bash
 cd examples
@@ -79,6 +84,35 @@ provsnap export pdb-kinase.lock ./pdb-export --paper-kit --include-files
 ```
 
 Passing `--include-files` verifies each stored blob's SHA-256 digest and writes `./pdb-export/files/pdb_00001tup.cif.gz` and `./pdb-export/files/pdb_00004hhb.cif.gz`, which open directly in `PyMOL` or `ChimeraX`.
+
+### SBDD Protein-Ligand Complexes (`rcsb-sbdd-complexes.toml`)
+
+Use RCSB Search API v2 filters (`X-RAY DIFFRACTION`, resolution <= 2.0 angstroms, R-free <= 0.25, bound ligand, and curated binding affinity) to discover crystal complexes.
+The recipe locks entry metadata, ligands, per-instance validation, binding affinities, and `mmcif`/`assembly_mmcif`/`ccd_cif` files, then derives a flat Parquet table with normalized `p_affinity` values and crystallization-artifact flags:
+
+```bash
+cd examples
+export PROVSNAP_CONTACT="you@institution.edu"
+provsnap lock rcsb-sbdd-complexes.toml --output sbdd.lock
+provsnap derive sbdd.lock --transform rcsb_complex_table --output sbdd-complexes.lock
+provsnap export sbdd-complexes.lock ./sbdd-export --format parquet --croissant --paper-kit --include-files
+```
+
+### Protein ML Dataset with Experimental Structures and AlphaFold DB CSMs (`rcsb-protein-ml.toml`)
+
+Query polymer entities (`return_type = "polymer_entity"`) across experimental PDB structures (`CC0-1.0`) and AlphaFold DB Computed Structure Models (`CC-BY-4.0`) while excluding `ModelArchive`.
+Download compact `bcif` coordinates and derive one row per `(pdb_id, entity_id)` with homology clusters (`cluster_id_30` through `cluster_id_100`) and aggregated chain validation metrics:
+
+```bash
+cd examples
+export PROVSNAP_CONTACT="you@institution.edu"
+provsnap lock rcsb-protein-ml.toml --output protein-ml.lock
+provsnap licenses protein-ml.lock
+provsnap derive protein-ml.lock --transform rcsb_protein_ml_table --output protein-ml-table.lock
+provsnap export protein-ml-table.lock ./protein-ml-export --format parquet --croissant
+```
+
+See the [RCSB PDB Structures Guide](../docs/guides/rcsb-structures.md) for the full record-set schemas, Search API v2 filter and similarity reference, multi-kind file exports, and Python query examples.
 
 ## 3. PubChem Drug-Design Annotations and Unit Parsing
 
@@ -119,12 +153,14 @@ Verified files are written under `./hf-export/files/huggingface/dataset/scikit-l
 
 ## 6. Multi-Source Cross-Modality Benchmark
 
-Combine RCSB PDB structures and PubChem compound properties under one lockfile, split by public release date, and export a publication bundle with Croissant 1.1 metadata and manuscript citations:
+Combine RCSB PDB structures and PubChem compound properties under one lockfile, and join ligands to PubChem compounds by `inchikey` (with `pubchem_cid` fallback).
+Then split by public release date and export a publication bundle with Croissant 1.1 metadata and manuscript citations:
 
 ```bash
 cd examples
 export PROVSNAP_CONTACT="you@institution.edu"
 provsnap lock multi-source-cadd.toml --output cadd.lock
+provsnap derive cadd.lock --transform rcsb_pubchem_join --output cadd-joined.lock
 provsnap derive cadd.lock --transform date_window --before 2024-01-01 --output cadd-train.lock
 provsnap derive cadd.lock --transform date_window --since 2024-01-01 --output cadd-test.lock
 provsnap export cadd-test.lock ./cadd-release --format parquet --croissant --paper-kit --include-files

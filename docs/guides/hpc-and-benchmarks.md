@@ -16,7 +16,7 @@ id = "rcsb"
 as_of = 2026-06-01
 
 [source.select]
-ids = ["1TUP", "4HHB"]
+ids = ["pdb_00001tup", "pdb_00004hhb"]
 record_sets = ["entries", "ligands"]
 
 [[source]]

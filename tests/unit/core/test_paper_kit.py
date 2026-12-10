@@ -113,7 +113,15 @@ def _sample_lock(
                         "missing": [],
                         "window": None,
                         "record_sets": ["entries"],
-                        "options": {"files": []},
+                        "options": {
+                            "files": [],
+                            "return_type": "entry",
+                            "results_content_type": ["experimental"],
+                            "sources": {"exclude": None, "include": None},
+                            "filters": None,
+                            "similarity": None,
+                            "query": None,
+                        },
                     },
                 }
             ],

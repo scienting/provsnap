@@ -55,7 +55,7 @@ id = "rcsb"
 as_of = 2026-01-15
 
 [source.select]
-ids = ["1TUP", "4HHB"]
+ids = ["pdb_00001tup", "pdb_00004hhb"]
 record_sets = ["entries", "polymer_entities"]
 ```
 
@@ -117,7 +117,6 @@ ids = ["2244", "3672"]
 
 [[source.select.compounds.headings]]
 heading = "LogP"
-sources = { include = ["Hazardous Substances Data Bank (HSDB)"] }
 ```
 
 ### EMBL-EBI ChEMBL (`chembl`)
@@ -221,7 +220,7 @@ They default to `LicenseRef-provsnap-unverified` until audited and added to the 
 
 ## Where to Go Next
 
-- Browse all six starter recipes (including PyMOL structure exports and multi-source CADD benchmarks) in `examples/README.md`.
+- Browse starter recipes (including PyMOL structure exports, RCSB Search API v2 SBDD/protein ML workflows, and multi-source CADD benchmarks) in `examples/README.md`, or read the [RCSB PDB Structures Guide](guides/rcsb-structures.md).
 - Point your coding agent at `skills/provsnap/SKILL.md` for a compact command and recipe reference.
 - Read [HPC and Benchmark Workflows](guides/hpc-and-benchmarks.md) for air-gapped compute nodes, shared lab stores, and container workflows.
 - See the [API Reference](api.md) for the full synchronous (`provsnap`) and asynchronous (`provsnap.aio`) interfaces, or [Lock-File Specification](spec/README.md) for exact hash definitions.
